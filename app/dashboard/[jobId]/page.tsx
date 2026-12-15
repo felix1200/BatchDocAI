@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import ReviewFields from "@/components/ReviewFields";
 
 export default async function JobPage({ params }: { params: Promise<{jobId:string}> }) {
   const { jobId } = await params;
@@ -13,8 +14,19 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
   if (!job) notFound();
 
   const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at")
+    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value)")
     .eq("job_id",jobId).eq("user_id",user.id).order("created_at",{ascending:true});
+
+  const reviewFields=(files||[]).flatMap((file:any)=>(file.document_extractions||[]).map((field:any)=>{
+    const raw=field.user_corrected && field.corrected_value!==null ? field.corrected_value : field.field_value;
+    return {
+      id:field.id,filename:file.original_filename,fieldKey:field.field_key,
+      value:raw===null || raw===undefined ? "" : typeof raw==="string" ? raw : JSON.stringify(raw),
+      sourcePage:field.source_page,evidence:field.evidence,
+      confidence:field.confidence===null ? null : Number(field.confidence),
+      reviewRequired:field.review_required,corrected:field.user_corrected
+    };
+  }));
 
   return <main className="dashboard">
     <a className="secondary" href="/dashboard">← Back to batches</a>
@@ -33,8 +45,12 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       {files?.map(file=><div className="sheet-row" key={file.id}><span>{file.original_filename}<small className="muted"> · {file.page_count} pages · {file.document_type}</small></span><strong>{file.status}</strong></div>)}
     </section>
     <section className="panel">
-      <h2>Extraction status</h2>
-      <p className="muted">This batch is safely uploaded and stored privately. The extraction provider and background worker are not connected yet, so no fields have been generated and no credits have been charged.</p>
+      <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
+        <h2>Extracted fields</h2>
+        <div className="actions"><a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Export CSV</a><a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Export JSON</a></div>
+      </div>
+      <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
+    <p className="notice">Uploading does not start extraction or charge credits. Page counts are estimates until verified by the processing worker.</p>
   </main>;
 }
