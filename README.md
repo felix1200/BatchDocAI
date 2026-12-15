@@ -8,7 +8,7 @@ Batch Contract & Invoice Extractor — a standalone Next.js application for batc
 - Supabase Auth using cookie-based SSR sessions and email magic links.
 - Independent Supabase project: `pygtnjgatzowvcbziihz` (US West).
 - Private PDF storage bucket: `private-documents`.
-- Authenticated batch upload endpoint with PDF signature validation, page counting, and limits: 20 files, 30 MB/file, 100 pages/file, 500 pages/batch.
+- Authenticated batch upload flow using signed direct-to-Supabase Storage uploads (large files bypass the Vercel function body limit), with client-side PDF checks and limits: 20 files, 30 MB/file, 100 estimated pages/file, 500 estimated pages/batch.
 - User-owned job/file/page records protected by Supabase RLS.
 - SEO landing pages for commercial invoice, business contract, and purchase order extraction.
 - Dashboard displays credit balance and uploaded batch history.
@@ -22,7 +22,7 @@ Batch Contract & Invoice Extractor — a standalone Next.js application for batc
 - Waffo checkout, webhook verification, and credit top-ups.
 - Production deployment and domain.
 
-Uploads are stored privately but are **not processed**. No credits are deducted during upload. New accounts start at zero credits. Do not upload confidential or regulated documents until the production privacy and data-processing terms are published.
+Client-reported page counts are estimates and must be independently verified by the future server-side worker before any credit reservation. Uploads are stored privately but are **not processed**. No credits are deducted during upload. New accounts start at zero credits. Do not upload confidential or regulated documents until the production privacy and data-processing terms are published.
 
 ## Local development
 
