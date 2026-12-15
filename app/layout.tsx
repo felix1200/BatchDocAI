@@ -1,16 +1,19 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const deploymentHost = process.env.VERCEL_URL;
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || (deploymentHost ? `https://${deploymentHost}` : undefined);
+
 export const metadata: Metadata = {
-  metadataBase: process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined,
+  metadataBase: siteUrl ? new URL(siteUrl) : undefined,
   title: {
     default: "BatchDoc AI — Batch PDF Invoice & Contract Extraction",
     template: "%s | BatchDoc AI",
   },
-  description: "Extract structured data from batches of commercial invoices, business contracts, and purchase orders. Review evidence and export to Excel, CSV, or JSON.",
+  description: "BatchDoc AI is an early-access workspace for batch PDF intake and review-first extraction of commercial invoices, business contracts, and purchase orders.",
   openGraph: {
     title: "BatchDoc AI — Batch PDF Document Extraction",
-    description: "Turn batches of PDFs into structured, reviewable business data.",
+    description: "A review-first workflow for turning batches of PDFs into structured business data.",
     type: "website",
   },
   robots: { index: true, follow: true },
