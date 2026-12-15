@@ -1,0 +1,11 @@
+import type { MetadataRoute } from "next";
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const base = process.env.NEXT_PUBLIC_APP_URL || "https://batchdoc.ai";
+  return [
+    { url: base, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/invoice-data-extraction`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/contract-data-extraction`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/purchase-order-extraction`, changeFrequency: "monthly", priority: 0.8 },
+  ];
+}
