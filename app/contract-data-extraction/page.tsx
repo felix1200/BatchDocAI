@@ -1,0 +1,7 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Contract Data Extraction", description: "Extract key terms and dates from business contract PDFs" };
+
+export default function Page() {
+  return <main className="dashboard"><div className="eyebrow">Batch PDF extraction</div><h1>Contract Data Extraction</h1><p className="section-intro">BatchDoc AI is designed to help teams organize business contract data across multiple PDFs. Identify contracting parties, effective dates, renewal terms, contract value, and governing law. Every extracted field should be reviewed against its source page.</p><section className="panel"><h2>Designed for review, not blind automation</h2><p className="muted">BatchDoc AI is being built to extract structured fields from business contracts. Values will include source-page references and evidence text. Missing values remain empty, and uncertain or conflicting values are flagged for human review.</p><a className="button" href="/login">Open BatchDoc AI</a></section><section className="panel"><h2>Supported workflow</h2><ol><li>Upload a batch of PDF documents.</li><li>Review extracted fields and their source evidence.</li><li>Correct values that need attention.</li><li>Export verified data to CSV, Excel, or JSON.</li></ol><p className="notice">Document extraction is not yet enabled in production. This page describes the planned workflow; do not upload confidential files until the service is launched and its data-processing terms are published.</p></section></main>;
+}
