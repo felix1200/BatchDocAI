@@ -1,33 +1,75 @@
 "use client";
 
 import { useState } from "react";
+import { PDFDocument } from "pdf-lib";
+import { createClient } from "@/lib/supabase/client";
+import { MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE } from "@/lib/document-types";
 
 type Result = { jobId?: string; totalFiles?: number; totalPages?: number; estimatedCredits?: number; error?: string };
 
 export default function UploadPanel() {
   const [files,setFiles] = useState<FileList | null>(null);
   const [busy,setBusy] = useState(false);
+  const [message,setMessage] = useState("");
   const [result,setResult] = useState<Result | null>(null);
 
   async function upload() {
     if (!files?.length) return;
-    setBusy(true); setResult(null);
-    const body = new FormData();
-    Array.from(files).forEach(file=>body.append("files",file));
+    setBusy(true); setResult(null); setMessage("Checking PDF files…");
+    let jobId:string|undefined;
     try {
-      const response = await fetch("/api/documents/upload",{method:"POST",body});
-      const data = await response.json();
-      setResult(response.ok ? data : {error:data.error || "Upload failed"});
-    } catch {
-      setResult({error:"Network error. Please try again."});
+      const selected=Array.from(files);
+      if(selected.length>MAX_FILES_PER_BATCH) throw new Error(`A batch can contain at most ${MAX_FILES_PER_BATCH} files.`);
+      const metadata=[];
+      let totalPages=0;
+      for(const file of selected) {
+        if(file.size<=0 || file.size>MAX_FILE_BYTES) throw new Error(`${file.name}: file must be 1 byte to 30 MB.`);
+        if(!file.name.toLowerCase().endsWith(".pdf")) throw new Error(`${file.name}: only PDF files are supported.`);
+        if((await file.slice(0,5).text())!=="%PDF-") throw new Error(`${file.name}: invalid PDF file.`);
+        const pdf=await PDFDocument.load(await file.arrayBuffer());
+        const pageCount=pdf.getPageCount();
+        if(pageCount<1 || pageCount>MAX_PAGES_PER_FILE) throw new Error(`${file.name}: PDF must contain 1–100 pages.`);
+        totalPages+=pageCount;
+        if(totalPages>MAX_PAGES_PER_BATCH) throw new Error("A batch can contain at most 500 pages.");
+        metadata.push({name:file.name,size:file.size,pageCount});
+      }
+
+      setMessage("Preparing secure private uploads…");
+      const initResponse=await fetch("/api/documents/upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({files:metadata})});
+      const init=await initResponse.json();
+      if(!initResponse.ok) throw new Error(init.error||"Could not prepare uploads.");
+      jobId=init.jobId;
+
+      const supabase=createClient();
+      for(let i=0;i<selected.length;i++) {
+        setMessage(`Uploading PDF ${i+1} of ${selected.length}…`);
+        const target=init.uploads[i];
+        const {error}=await supabase.storage.from("private-documents").uploadToSignedUrl(target.path,target.token,selected[i]);
+        if(error) throw new Error(`${selected[i].name}: ${error.message}`);
+      }
+
+      setMessage("Verifying uploads and saving batch records…");
+      const finalizeResponse=await fetch("/api/documents/upload/finalize",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jobId,files:init.uploads.map((u:{name:string;size:number;pageCount:number;path:string})=>({name:u.name,size:u.size,pageCount:u.pageCount,path:u.path}))})});
+      const finalized=await finalizeResponse.json();
+      if(!finalizeResponse.ok) throw new Error(finalized.error||"Uploads completed but batch verification failed. Please contact support with batch ID "+jobId);
+      setResult(finalized);
+      setMessage("");
+    } catch(error) {
+      const reason=error instanceof Error?error.message:"Upload failed.";
+      if(jobId) {
+        await fetch("/api/documents/upload/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jobId})}).catch(()=>undefined);
+      }
+      setResult({error:reason});
+      setMessage("");
     } finally { setBusy(false); }
   }
 
   return <section className="panel">
     <h2>Upload a PDF batch</h2>
-    <p className="muted">Up to 20 PDFs per batch · 30 MB per file · 100 pages per file · 500 pages total.</p>
-    <input type="file" accept="application/pdf,.pdf" multiple onChange={e=>{setFiles(e.target.files);setResult(null);}} />
-    <div className="actions"><button className="button" type="button" disabled={busy || !files?.length} onClick={upload}>{busy ? "Uploading…" : "Upload PDFs"}</button></div>
+    <p className="muted">Up to 20 PDFs per batch · 30 MB per file · 100 pages per file · 500 pages total. Files upload directly to private storage; they do not pass through the app server.</p>
+    <input type="file" accept="application/pdf,.pdf" multiple disabled={busy} onChange={e=>{setFiles(e.target.files);setResult(null);}} />
+    <div className="actions"><button className="button" type="button" disabled={busy || !files?.length} onClick={upload}>{busy ? "Working…" : "Upload PDFs"}</button></div>
+    {message && <p className="notice" role="status">{message}</p>}
     {result?.error && <p role="alert" className="notice">{result.error}</p>}
     {result?.jobId && <p role="status" className="notice">Upload complete: {result.totalFiles} files, {result.totalPages} pages. Estimated credits: {result.estimatedCredits}. Job {result.jobId.slice(0,8)}. Processing is not started and credits have not been charged.</p>}
   </section>;
