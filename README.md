@@ -17,8 +17,8 @@ Batch Contract & Invoice Extractor — a standalone Next.js application for batc
 ## Not yet enabled
 
 - AI/OCR extraction provider and asynchronous worker.
-- Review/edit interface for extracted fields.
-- CSV/XLSX/JSON export.
+- No extraction results are produced until an AI/OCR provider and worker are connected. The review/edit UI and CSV/JSON export routes are in place for future extraction results.
+- XLSX export.
 - Waffo checkout, webhook verification, and credit top-ups.
 - Production deployment and domain.
 
