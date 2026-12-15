@@ -31,7 +31,7 @@ Last updated: 2026-12-14
 
 - No AI/OCR provider has been configured or called.
 - No asynchronous extraction worker is deployed.
-- No review/edit workflow or CSV/XLSX/JSON export is enabled.
+- Review/edit UI and CSV/JSON export routes are implemented, but remain empty until the extraction worker writes result rows. XLSX export is not implemented.
 - No Waffo product, webhook, or credit purchase is connected.
 - No production Vercel project or custom domain has been created.
 
