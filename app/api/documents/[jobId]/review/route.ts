@@ -10,6 +10,7 @@ export async function PATCH(request:Request,{params}:{params:Promise<{jobId:stri
   let body:{updates?:{id:string;value:string}[]};
   try { body=await request.json(); } catch { return NextResponse.json({error:"Invalid review request."},{status:400}); }
   if(!Array.isArray(body.updates) || body.updates.length>2000) return NextResponse.json({error:"Invalid field updates."},{status:400});
+  if(body.updates.length===0) return NextResponse.json({ok:true,updated:0});
 
   const {data:job}=await supabase.from("document_jobs").select("id").eq("id",jobId).eq("user_id",user.id).maybeSingle();
   if(!job) return NextResponse.json({error:"Batch not found."},{status:404});
