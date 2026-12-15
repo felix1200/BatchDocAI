@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   const { data: job, error: jobError } = await supabase.from("document_jobs").insert({
-    user_id: user.id, status: "draft", total_files: parsed.length, total_pages: totalPages, estimated_credits: totalPages
+    user_id: user.id, status: "uploaded", total_files: parsed.length, total_pages: totalPages, estimated_credits: totalPages
   }).select("id").single();
   if (jobError || !job) return NextResponse.json({ error: jobError?.message || "Could not create batch." }, { status: 500 });
 
@@ -53,8 +53,6 @@ export async function POST(request: Request) {
       const { error: pagesError } = await supabase.from("document_pages").insert(pageRows);
       if (pagesError) throw new Error(pagesError.message);
     }
-    const { error: updateError } = await supabase.from("document_jobs").update({status:"uploaded"}).eq("id",job.id).eq("user_id",user.id);
-    if (updateError) throw new Error(updateError.message);
   } catch (error) {
     await supabase.storage.from("private-documents").remove(uploadedPaths);
     await supabase.from("document_jobs").delete().eq("id",job.id).eq("user_id",user.id);
