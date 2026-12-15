@@ -24,7 +24,7 @@ export default async function DashboardPage() {
     <UploadPanel />
     <section className="panel">
       <h2>Recent jobs</h2>
-      {error ? <p className="muted">Could not load jobs: {error.message}</p> : jobs?.length ? jobs.map(job=><div className="sheet-row" key={job.id}><span>{job.id.slice(0,8)} · {job.total_files} files · {job.total_pages} pages · {job.estimated_credits} estimated credits</span><strong>{job.status}</strong></div>) : <p className="muted">No batches yet. Upload PDFs to create your first batch.</p>}
+      {error ? <p className="muted">Could not load jobs: {error.message}</p> : jobs?.length ? jobs.map(job=><div className="sheet-row" key={job.id}><a href={`/dashboard/${job.id}`}>{job.id.slice(0,8)} · {job.total_files} files · {job.total_pages} pages · {job.estimated_credits} estimated credits</a><strong>{job.status}</strong></div>) : <p className="muted">No batches yet. Upload PDFs to create your first batch.</p>}
     </section>
     <p className="notice">Upload stores PDFs in private storage. Extraction is not enabled yet; uploading does not start processing or charge credits. New accounts start at zero credits.</p>
   </main>;
