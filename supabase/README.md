@@ -1,6 +1,6 @@
 # Supabase project notes
 
-The BatchDoc AI Supabase project has already been provisioned independently from all other products.
+The BatchDoc AI Supabase project is provisioned independently from all other products.
 
 - Project ref: `pygtnjgatzowvcbziihz`
 - Region: `us-west-1`
@@ -19,15 +19,22 @@ The following migrations are already applied to the live project:
 - `20261215011056_validate_upload_batch_before_credit_reservation`
 - `20261215011345_restrict_credit_reservation_to_server`
 
-The current live schema contains profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, and processing events. RLS is enabled on all application tables.
+The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, and processing events. RLS is enabled on all application tables.
 
-**Migration source caveat:** the live migration history is confirmed, but the original SQL source files were not recovered into this repository during the code reconstruction. Before creating a fresh second Supabase project from this repository, export/reconstruct and review the complete migration SQL. Do not assume this folder alone can provision a clean database yet.
+## Reconstructed bootstrap snapshot
+
+`schema.sql` is a reconstructed, consolidated bootstrap snapshot of the live schema, policies, auth trigger, credit RPCs, and private Storage bucket/policies.
+
+**Important:** this file is intended only for provisioning a fresh Supabase project. It is not an incremental migration and must not be run against the existing live project. It has been reconstructed from catalog metadata and function definitions, but has not yet been validated by applying it to a disposable fresh Supabase project. Treat it as a reviewed starting point, not as a verified one-click migration.
+
+The historical migration filenames above are retained as a record of what was applied to the live project. Their original individual SQL files were not recovered.
 
 ## Security invariants
 
-- User-facing tables must remain protected by RLS.
+- User-facing tables remain protected by RLS and owner-scoped policies.
+- `payment_events` deliberately has RLS enabled and no client policies; webhook payloads are server-only.
 - Private object paths begin with the authenticated user's UUID.
 - Browser code uses only the publishable key.
-- Reservation and settlement RPCs are server-role-only.
-- A user starts with zero credits.
+- Reservation and settlement RPCs are executable only by `service_role`.
+- New accounts start with zero credits.
 - Do not use any Rainbow Breath / OurStory AI credentials, storage buckets, payment products, or balances.
