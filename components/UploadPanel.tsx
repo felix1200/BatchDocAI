@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE } from "@/lib/document-types";
@@ -8,6 +9,7 @@ import { MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER
 type Result = { jobId?: string; totalFiles?: number; totalPages?: number; estimatedCredits?: number; error?: string };
 
 export default function UploadPanel() {
+  const router=useRouter();
   const [files,setFiles] = useState<FileList | null>(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
@@ -54,6 +56,7 @@ export default function UploadPanel() {
       if(!finalizeResponse.ok) throw new Error(finalized.error||"Uploads completed but batch verification failed. Please contact support with batch ID "+jobId);
       setResult(finalized);
       setMessage("");
+      router.refresh();
     } catch(error) {
       const reason=error instanceof Error?error.message:"Upload failed.";
       if(jobId) {
