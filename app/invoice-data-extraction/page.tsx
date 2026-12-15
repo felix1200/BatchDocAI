@@ -1,0 +1,7 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Invoice Data Extraction", description: "Extract data from commercial invoices in batches" };
+
+export default function Page() {
+  return <main className="dashboard"><div className="eyebrow">Batch PDF extraction</div><h1>Invoice Data Extraction</h1><p className="section-intro">BatchDoc AI helps finance and operations teams turn commercial invoice PDFs into structured records. Extract invoice numbers, dates, seller and buyer details, currency, subtotal, tax, and totals, then review each field with its source evidence before exporting.</p><section className="panel"><h2>Designed for review, not blind automation</h2><p className="muted">BatchDoc AI is being built to extract structured fields from commercial invoices. Values will include source-page references and evidence text. Missing values remain empty, and uncertain or conflicting values are flagged for human review.</p><a className="button" href="/login">Open BatchDoc AI</a></section><section className="panel"><h2>Supported workflow</h2><ol><li>Upload a batch of PDF documents.</li><li>Review extracted fields and their source evidence.</li><li>Correct values that need attention.</li><li>Export verified data to CSV, Excel, or JSON.</li></ol><p className="notice">Document extraction is not yet enabled in production. This page describes the planned workflow; do not upload confidential files until the service is launched and its data-processing terms are published.</p></section></main>;
+}
