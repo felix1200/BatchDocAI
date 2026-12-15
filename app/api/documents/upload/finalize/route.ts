@@ -44,7 +44,10 @@ export async function POST(request: Request) {
   const names=new Set((stored||[]).map(item=>item.name));
   for (const f of body.files) {
     const filename=f.path.split("/").pop()!;
-    if (!names.has(filename)) return NextResponse.json({error:`Upload is incomplete: ${f.name} is not present in private storage.`},{status:409});
+    const object=(stored||[]).find(item=>item.name===filename);
+    if (!names.has(filename) || !object) return NextResponse.json({error:`Upload is incomplete: ${f.name} is not present in private storage.`},{status:409});
+    const actualSize=Number(object.metadata?.size);
+    if (Number.isFinite(actualSize) && actualSize!==f.size) return NextResponse.json({error:`Uploaded size does not match the selected file: ${f.name}.`},{status:409});
   }
 
   const fileRows=body.files.map(f=>({
