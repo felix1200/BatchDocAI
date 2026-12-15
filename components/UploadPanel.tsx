@@ -44,7 +44,7 @@ export default function UploadPanel() {
       for(let i=0;i<selected.length;i++) {
         setMessage(`Uploading PDF ${i+1} of ${selected.length}…`);
         const target=init.uploads[i];
-        const {error}=await supabase.storage.from("private-documents").uploadToSignedUrl(target.path,target.token,selected[i]);
+        const {error}=await supabase.storage.from("private-documents").uploadToSignedUrl(target.path,target.token,selected[i],{contentType:"application/pdf"});
         if(error) throw new Error(`${selected[i].name}: ${error.message}`);
       }
 
