@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createXlsx } from "@/lib/export/xlsx";
 import { createCsv } from "@/lib/export/csv";
+import { createSummaryRows, SUMMARY_COLUMNS } from "@/lib/export/summary";
 
 export const runtime = "nodejs";
 
@@ -30,24 +31,30 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
     filename:file.original_filename,field:field.field_key,value:valueOf(field),source_page:field.source_page,
     evidence:field.evidence,confidence:field.confidence,review_required:field.review_required
   })));
-  const format=new URL(request.url).searchParams.get("format")||"csv";
-  const headers=["filename","field","value","source_page","evidence","confidence","review_required"];
+  const params=new URL(request.url).searchParams;
+  const format=params.get("format")||"csv";
+  const summary=params.get("view")==="summary";
+  const summaryRows=summary ? createSummaryRows((files||[]) as any) : null;
+  const headers=summary
+    ? [...SUMMARY_COLUMNS]
+    : ["filename","field","value","source_page","evidence","confidence","review_required"];
+  const exportRows=summary ? summaryRows! : rows;
   if(format==="xlsx") {
-    const workbook=createXlsx(headers,rows.map(row=>[row.filename,row.field,asText(row.value),row.source_page,row.evidence,row.confidence,row.review_required]));
+    const workbook=createXlsx(headers,exportRows.map((row:any)=>headers.map(key=>row[key] ?? "")));
     return new NextResponse(new Uint8Array(workbook),{
       headers:{
         "Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition":`attachment; filename="batchdoc-${jobId}.xlsx"`,
+        "Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.xlsx"`,
         "Cache-Control":"no-store"
       }
     });
   }
-  if(format==="json") return new NextResponse(JSON.stringify({jobId,rows},null,2),{
-    headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.json"`}
+  if(format==="json") return new NextResponse(JSON.stringify({jobId,view:summary?"summary":"details",rows:exportRows},null,2),{
+    headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.json"`}
   });
   if(format!=="csv") return NextResponse.json({error:"Supported formats are csv, xlsx, and json."},{status:400});
-  const csv=createCsv(headers,rows.map(row=>headers.map(key=>(row as any)[key])));
+  const csv=createCsv(headers,exportRows.map((row:any)=>headers.map(key=>row[key] ?? "")));
   return new NextResponse(csv,{
-    headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.csv"`}
+    headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.csv"`}
   });
 }
