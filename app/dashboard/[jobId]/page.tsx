@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReviewFields from "@/components/ReviewFields";
+import ExtractTextPanel from "@/components/ExtractTextPanel";
 
 export default async function JobPage({ params }: { params: Promise<{jobId:string}> }) {
   const { jobId } = await params;
@@ -44,6 +45,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       <h2>Uploaded files</h2>
       {files?.map(file=><div className="sheet-row" key={file.id}><span>{file.original_filename}<small className="muted"> · {file.page_count} pages · {file.document_type}</small></span><strong>{file.status}</strong></div>)}
     </section>
+    <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count }))} />
     <section className="panel">
       <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
         <h2>Extracted fields</h2>
@@ -51,6 +53,6 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
-    <p className="notice">Uploading does not start extraction or charge credits. Page counts are estimates until verified by the processing worker.</p>
+    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Structured AI field extraction and OCR for scanned pages are not enabled.</p>
   </main>;
 }
