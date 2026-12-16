@@ -183,6 +183,11 @@ create policy document_pages_insert_own on public.document_pages for insert to a
   and exists (select 1 from public.document_files f where f.id = file_id and f.user_id = (select auth.uid()) and f.status = 'uploaded')
 );
 
+grant insert (file_id, field_key, field_value, source_page, evidence, confidence, review_required)
+on table public.document_extractions to authenticated;
+create policy document_extractions_insert_own on public.document_extractions for insert to authenticated with check (
+  exists (select 1 from public.document_files f where f.id = file_id and f.user_id = (select auth.uid()))
+);
 create policy document_extractions_select_own on public.document_extractions for select to authenticated using (
   exists (select 1 from public.document_files f where f.id = file_id and f.user_id = (select auth.uid()))
 );
