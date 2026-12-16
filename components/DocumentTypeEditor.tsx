@@ -12,13 +12,14 @@ const labels: Record<DocumentType, string> = {
 };
 
 export default function DocumentTypeEditor({
-  jobId, fileId, filename, documentType, hasSuggestions,
+  jobId, fileId, filename, documentType, hasSuggestions, isUploaded,
 }: {
   jobId: string;
   fileId: string;
   filename: string;
   documentType: DocumentType;
   hasSuggestions: boolean;
+  isUploaded: boolean;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<DocumentType>(documentType);
@@ -28,7 +29,7 @@ export default function DocumentTypeEditor({
   useEffect(() => setSelected(documentType), [documentType]);
 
   async function save() {
-    if (busy || hasSuggestions || selected === documentType) return;
+    if (busy || hasSuggestions || !isUploaded || selected === documentType) return;
     setBusy(true);
     setMessage("");
     try {
@@ -54,15 +55,16 @@ export default function DocumentTypeEditor({
       id={`type-${fileId}`}
       aria-label={`Document type for ${filename}`}
       value={selected}
-      disabled={busy || hasSuggestions}
+      disabled={busy || hasSuggestions || !isUploaded}
       onChange={event => { setSelected(event.target.value as DocumentType); setMessage(""); }}
     >
       {DOCUMENT_TYPES.map(type => <option key={type} value={type}>{labels[type]}</option>)}
     </select>
-    <button className="secondary" type="button" disabled={busy || hasSuggestions || selected === documentType} onClick={save}>
+    <button className="secondary" type="button" disabled={busy || hasSuggestions || !isUploaded || selected === documentType} onClick={save}>
       {busy ? "Saving…" : "Save type"}
     </button>
     {hasSuggestions && <small className="muted">Type is locked after field suggestions are created.</small>}
+    {!hasSuggestions && !isUploaded && <small className="muted">Type is locked after processing starts.</small>}
     {message && <small className="muted" role="status">{message}</small>}
   </div>;
 }
