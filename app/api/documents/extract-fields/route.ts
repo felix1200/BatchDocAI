@@ -5,8 +5,8 @@ export const runtime = "nodejs";
 
 type Rule = { key: string; labels: RegExp; capture?: number };
 const invoiceRules: Rule[] = [
-  { key: "invoice_number", labels: /\b(?:invoice\s*(?:number|no\.?|#)|inv\s*#)\s*[:#-]?\s*(.{1,80})/i },
-  { key: "invoice_date", labels: /\b(?:invoice\s*date|date\s*issued|issued\s*on)\s*[:#-]?\s*(.{1,50})/i },
+  { key: "invoice_number", labels: /\b(?:(?:invoice|inv)\s*(?:number|no\.?|#)|purchase\s*order\s*(?:number|no\.?|#)|po\s*(?:number|no\.?|#)|order\s*(?:number|no\.?|#))\s*[:#-]?\s*(.{1,80})/i },
+  { key: "invoice_date", labels: /\b(?:invoice\s*date|date\s*issued|issued\s*on|order\s*date|date\s*ordered)\s*[:#-]?\s*(.{1,50})/i },
   { key: "due_date", labels: /\b(?:due\s*date|payment\s*due|due\s*by)\s*[:#-]?\s*(.{1,50})/i },
   { key: "subtotal", labels: /\b(?:sub\s*total|subtotal)\s*[:#-]?\s*((?:USD|EUR|GBP|CAD|AUD|[$€£])\s*)?(-?\d[\d,]*(?:\.\d{1,4})?)/i, capture: 2 },
   { key: "tax", labels: /\b(?:tax|vat|sales\s*tax)\s*[:#-]?\s*((?:USD|EUR|GBP|CAD|AUD|[$€£])\s*)?(-?\d[\d,]*(?:\.\d{1,4})?)/i, capture: 2 },
