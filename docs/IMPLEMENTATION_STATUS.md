@@ -10,6 +10,7 @@ Last updated: 2026-12-16
 - PDF client-side preflight and page-count estimate using pdf-lib.
 - Per-file document type selection during upload (Invoice, Contract, Purchase Order, or Unknown); filename-based detection is only the default and can be overridden.
 - Per-file document type correction on the batch details page; owners can change the type while the file is still uploaded and before rule suggestions exist. The API, column-level grant, and RLS policy restrict changes to the owner's `document_type` column.
+- Built-in Node unit tests cover invoice, purchase-order, and contract field rules, ambiguous totals, page evidence, unknown document types, and XLSX ZIP/worksheet structure. CI runs these tests before type checking and building.
 - Purchase orders use separate `purchase_order_number`, `order_date`, and `delivery_date` fields, plus labeled subtotal, tax, total, and currency values.
 - Signed direct-to-Supabase Storage upload flow:
   1. Authenticated init endpoint creates a batch and signed upload URLs.
