@@ -50,7 +50,7 @@ test("does not mislabel purchase-order references as invoice number or invoice d
     "Order Date: December 11, 2026",
     "Invoice Date: December 12, 2026",
     "Invoice Number: INV-2026-009",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(result.invoice_number.value, "INV-2026-009");
   assert.equal(result.invoice_date.value, "December 12, 2026");
 });
