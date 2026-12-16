@@ -13,6 +13,12 @@ const invoiceRules: Rule[] = [
   { key: "total", labels: /\b(?:grand\s*total|invoice\s*total|total\s*due|amount\s*due|total)\s*[:#-]?\s*((?:USD|EUR|GBP|CAD|AUD|[$€£])\s*)?(-?\d[\d,]*(?:\.\d{1,4})?)/i, capture: 2 },
   { key: "currency", labels: /\b(?:currency)\s*[:#-]?\s*(USD|EUR|GBP|CAD|AUD)\b/i, capture: 1 },
 ];
+const purchaseOrderRules: Rule[] = [
+  { key: "purchase_order_number", labels: /\b(?:purchase\s*order\s*(?:number|no\.?|#)|po\s*(?:number|no\.?|#)|order\s*(?:number|no\.?|#))\s*[:#-]?\s*(.{1,80})/i },
+  { key: "order_date", labels: /\b(?:purchase\s*order\s*date|order\s*date|date\s*ordered)\s*[:#-]?\s*(.{1,50})/i },
+  { key: "delivery_date", labels: /\b(?:requested\s*delivery|delivery\s*date|deliver\s*by)\s*[:#-]?\s*(.{1,50})/i },
+  ...invoiceRules.filter(rule => ["subtotal", "tax", "total", "currency"].includes(rule.key)),
+];
 const contractRules: Rule[] = [
   { key: "party_a", labels: /\b(?:first\s*party|party\s*a|client|customer)\s*[:#-]?\s*(.{2,100})/i },
   { key: "party_b", labels: /\b(?:second\s*party|party\s*b|provider|vendor|contractor)\s*[:#-]?\s*(.{2,100})/i },
@@ -64,8 +70,11 @@ export async function POST(request: Request) {
     .eq("id", body.fileId).eq("job_id", body.jobId).eq("user_id", user.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
 
-  const rules = file.document_type === "commercial_invoice" || file.document_type === "purchase_order"
-    ? invoiceRules : file.document_type === "business_contract" ? contractRules : null;
+  const rules = file.document_type === "commercial_invoice"
+    ? invoiceRules
+    : file.document_type === "purchase_order"
+      ? purchaseOrderRules
+      : file.document_type === "business_contract" ? contractRules : null;
   if (!rules) return NextResponse.json({ error: "Choose Invoice, Purchase Order, or Contract as the document type before extracting fields." }, { status: 422 });
 
   const { data: pages, error: pagesError } = await supabase.from("document_pages")
