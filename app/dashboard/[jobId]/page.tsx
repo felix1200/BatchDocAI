@@ -70,7 +70,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     <section className="panel">
       <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
         <h2>Extracted fields</h2>
-        <div className="actions"><a className="secondary" href={`/api/documents/${jobId}/export?format=xlsx`}>Export Excel</a><a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Export CSV</a><a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Export JSON</a></div>
+        <div className="actions"><a className="secondary" href={`/api/documents/${jobId}/export?format=xlsx`}>Detailed Excel</a><a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Detailed CSV</a><a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Detailed JSON</a><a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=xlsx`}>Summary Excel</a><a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=csv`}>Summary CSV</a></div>
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
