@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { extractRuleSuggestions } f({ value, page: 0, evidence: line.slice(0, 500) });
-  }
-  return found;
-}
+import { extractRuleSuggestions } from "@/lib/document-extraction/rules";
+
+export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -35,7 +34,6 @@ export async function POST(request: Request) {
 
   const output = extractRuleSuggestions(file.document_type, pages);
   if (!output) return NextResponse.json({ error: "Choose Invoice, Purchase Order, or Contract as the document type before extracting fields." }, { status: 422 });
-
 
   let saved = 0;
   for (const item of output) {
