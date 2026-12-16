@@ -8,14 +8,25 @@ const PAGES_PER_REQUEST = 10;
 
 type Input = { jobId?: string; fileId?: string; startPage?: number };
 
-function extractText(items: Array<{ str?: string; hasEOL?: boolean }>) {
-  const parts: string[] = [];
+function extractText(items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }>) {
+  let output = "";
+  let previousY: number | null = null;
   for (const item of items) {
     const value = typeof item.str === "string" ? item.str.replace(/\s+/g, " ").trim() : "";
-    if (value) parts.push(value);
-    if (item.hasEOL) parts.push("\n");
+    if (!value) continue;
+    const y = Array.isArray(item.transform) && typeof item.transform[5] === "number"
+      ? item.transform[5]
+      : null;
+    if (output && y !== null && previousY !== null && Math.abs(y - previousY) > 2.5) {
+      output = output.replace(/[ \t]+$/, "") + "\n";
+    } else if (output && !output.endsWith("\n")) {
+      output += " ";
+    }
+    output += value;
+    if (item.hasEOL) output += "\n";
+    if (y !== null) previousY = y;
   }
-  return parts.join(" ").replace(/[ \t]*\n[ \t]*/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+  return output.replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export async function POST(request: Request) {
