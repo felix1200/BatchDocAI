@@ -32,15 +32,15 @@ Last updated: 2026-12-15
 ## Explicitly not enabled
 
 - No AI/OCR provider has been configured or called.
-- No asynchronous extraction worker is deployed.
-- No server-side authoritative PDF validation / page-count verification is active yet.
-- Review/edit UI and CSV/JSON export routes are implemented, but remain empty until the extraction worker writes result rows. XLSX export is not implemented.
+- A user-triggered, chunked PDF text extraction route is being added. It extracts embedded text only; scanned-image OCR and AI field extraction remain disabled.
+- Server-side upload finalization downloads and validates each private PDF, verifies its byte size and actual page count, and rejects damaged/encrypted files before saving page records.
+- Review/edit UI and CSV/JSON export routes are implemented. Free PDF text extraction stores per-page text, but structured invoice/contract fields still require an approved extraction provider. XLSX export is not implemented.
 - No Waffo product, webhook, or credit purchase is connected.
 - No production Vercel project or custom domain has been created.
 
 ## Safety and correctness notes
 
-- Browser-reported PDF page counts are estimates. The future worker must independently inspect each stored PDF and verify actual page counts before any credit reservation.
+- Browser-reported PDF page counts are estimates; server finalization independently verifies actual page counts before recording files. Text extraction does not reserve or charge credits.
 - Uploading files does not reserve or deduct credits.
 - Provider calls must not be enabled by merely adding an API key. Pricing, data-processing terms, customer disclosure, a verified worker, and operational tests must be completed first.
 - Do not expose Supabase secret/service-role keys in browser code or `NEXT_PUBLIC_*` variables.
