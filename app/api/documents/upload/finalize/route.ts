@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   }
 
   const { data: existing, error: existingError } = await supabase.from("document_files")
-    .select("id,storage_path,page_count")
+    .select("id,storage_path,page_count,document_type")
     .eq("job_id", job.id)
     .eq("user_id", user.id);
 
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
 
   if (existing?.length) {
     const sameFiles = existing.length === body.files.length &&
-      body.files.every(file => existing.some(row => row.storage_path === file.path && row.page_count === file.pageCount));
+      body.files.every(file => existing.some(row => row.storage_path === file.path && row.page_count === file.pageCount && row.document_type === (file.documentType || detectDocumentType(file.name))));
     if (!sameFiles) return NextResponse.json({ error: "This batch has already been finalized with different files." }, { status: 409 });
 
     const fileIds = existing.map(row => row.id);
