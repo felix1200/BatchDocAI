@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ## Implemented in main
 
@@ -8,6 +8,7 @@ Last updated: 2026-12-15
 - Supabase SSR auth with email magic-link sign-in and callback.
 - User dashboard, credit balance display, batch list, and batch detail page.
 - PDF client-side preflight and page-count estimate using pdf-lib.
+- Per-file document type selection during upload (Invoice, Contract, Purchase Order, or Unknown); filename-based detection is only the default and can be overridden.
 - Signed direct-to-Supabase Storage upload flow:
   1. Authenticated init endpoint creates a batch and signed upload URLs.
   2. Browser uploads files directly to the private bucket (large PDFs do not pass through a Vercel Function).
@@ -33,9 +34,9 @@ Last updated: 2026-12-15
 
 - No AI/OCR provider has been configured or called.
 - A user-triggered, chunked PDF text extraction route is implemented; it processes up to 10 pages per request and saves selectable text per page. It extracts embedded text only; scanned-image OCR and AI field extraction remain disabled.
-- A free, deterministic rule-based field suggestion route is implemented for clearly labeled invoice, purchase-order, and contract fields. It stores page/evidence snippets, marks all suggestions for manual review, leaves missing or conflicting values blank, and preserves user-corrected fields. This is not AI extraction and does not charge credits.
+- A free, deterministic rule-based field suggestion route is implemented for clearly labeled invoice, purchase-order, and contract fields. It stores page/evidence snippets, marks all suggestions for manual review, leaves missing or conflicting values blank, and preserves user-corrected fields. PDF text reconstruction preserves line boundaries using PDF.js text baselines; contract party extraction supports a basic `between A and B` form. This is not AI extraction and does not charge credits.
 - Server-side upload finalization downloads and validates each private PDF, verifies its byte size and actual page count, and rejects damaged/encrypted files before saving page records.
-- Review/edit UI and CSV/JSON export routes are implemented. Free PDF text extraction stores per-page text, but limited structured invoice/contract field suggestions are available through local text rules; broader semantic extraction still requires an approved provider. XLSX export is not implemented.
+- Review/edit UI and CSV/JSON/XLSX export routes are implemented. XLSX is generated locally as an OpenXML workbook without a paid service. Workbook compatibility still needs a real Excel/LibreOffice file-open test.
 - No Waffo product, webhook, or credit purchase is connected.
 - No production Vercel project or custom domain has been created.
 
