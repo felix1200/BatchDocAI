@@ -55,6 +55,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
             filename={file.original_filename}
             documentType={file.document_type as DocumentType}
             hasSuggestions={(file.document_extractions||[]).length>0}
+            isUploaded={file.status === "uploaded"}
           />
           {(file.document_pages||[]).filter((page:any)=>page.extracted_text?.trim()).slice(0,3).map((page:any)=><details key={page.page_number} style={{marginTop:8}}>
             <summary>Page {page.page_number} extracted text</summary>
