@@ -55,6 +55,6 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
-    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Structured AI field extraction and OCR for scanned pages are not enabled.</p>
+    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Rule-based field suggestions are free and require manual review. AI extraction and OCR for scanned pages are not enabled.</p>
   </main>;
 }
