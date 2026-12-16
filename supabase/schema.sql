@@ -309,3 +309,31 @@ create policy private_documents_read_own on storage.objects for select to authen
 using (bucket_id='private-documents' and (storage.foldername(name))[1]=(select auth.uid())::text);
 create policy private_documents_delete_own on storage.objects for delete to authenticated
 using (bucket_id='private-documents' and (storage.foldername(name))[1]=(select auth.uid())::text);
+
+
+-- Free PDF text extraction: users may update only their own page text/status.
+-- Deliberately do not grant UPDATE on model_output or billing-related tables.
+grant update (status, extracted_text, error_code, processing_started_at, processed_at)
+on table public.document_pages to authenticated;
+
+create policy "document_pages_update_own_text"
+on public.document_pages
+for update
+to authenticated
+using (
+  exists (
+    select 1 from public.document_files f
+    where f.id = document_pages.file_id
+      and f.user_id = (select auth.uid())
+      and f.status in ('uploaded', 'queued', 'processing')
+  )
+)
+with check (
+  status in ('queued', 'processing', 'completed', 'failed')
+  and exists (
+    select 1 from public.document_files f
+    where f.id = document_pages.file_id
+      and f.user_id = (select auth.uid())
+      and f.status in ('uploaded', 'queued', 'processing')
+  )
+);
