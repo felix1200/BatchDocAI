@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ReviewFields from "@/components/ReviewFields";
 import ExtractTextPanel from "@/components/ExtractTextPanel";
+import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 
 export default async function JobPage({ params }: { params: Promise<{jobId:string}> }) {
   const { jobId } = await params;
@@ -46,6 +47,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       {files?.map(file=><div className="sheet-row" key={file.id}><div><span>{file.original_filename}<small className="muted"> · {file.page_count} pages · {file.document_type}</small></span>{(file.document_pages||[]).filter((page:any)=>page.extracted_text?.trim()).slice(0,3).map((page:any)=><details key={page.page_number} style={{marginTop:8}}><summary>Page {page.page_number} extracted text</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}}>{page.extracted_text.slice(0,4000)}</pre></details>)}</div><strong>{file.status}</strong></div>)}
     </section>
     <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count }))} />
+    <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type }))} />
     <section className="panel">
       <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
         <h2>Extracted fields</h2>
