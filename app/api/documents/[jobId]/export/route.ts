@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createXlsx } from "@/lib/export/xlsx";
+
+export const runtime = "nodejs";
 
 function valueOf(row:any) {
   return row.user_corrected && row.corrected_value!==null ? row.corrected_value : row.field_value;
@@ -32,11 +35,21 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
     evidence:field.evidence,confidence:field.confidence,review_required:field.review_required
   })));
   const format=new URL(request.url).searchParams.get("format")||"csv";
+  const headers=["filename","field","value","source_page","evidence","confidence","review_required"];
+  if(format==="xlsx") {
+    const workbook=createXlsx(headers,rows.map(row=>[row.filename,row.field,asText(row.value),row.source_page,row.evidence,row.confidence,row.review_required]));
+    return new NextResponse(new Uint8Array(workbook),{
+      headers:{
+        "Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition":`attachment; filename="batchdoc-${jobId}.xlsx"`,
+        "Cache-Control":"no-store"
+      }
+    });
+  }
   if(format==="json") return new NextResponse(JSON.stringify({jobId,rows},null,2),{
     headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.json"`}
   });
-  if(format!=="csv") return NextResponse.json({error:"Supported formats are csv and json."},{status:400});
-  const headers=["filename","field","value","source_page","evidence","confidence","review_required"];
+  if(format!=="csv") return NextResponse.json({error:"Supported formats are csv, xlsx, and json."},{status:400});
   const csv=[headers.join(","),...rows.map(row=>headers.map(key=>csvCell((row as any)[key])).join(","))].join("\r\n");
   return new NextResponse("\uFEFF"+csv,{
     headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.csv"`}
