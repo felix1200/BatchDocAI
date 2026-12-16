@@ -72,7 +72,6 @@ export async function POST(request: Request) {
   const loadingTask = getDocument({
     data: new Uint8Array(await pdfBlob.arrayBuffer()),
     useSystemFonts: true,
-    isEvalSupported: false,
     stopAtErrors: true,
   });
 
