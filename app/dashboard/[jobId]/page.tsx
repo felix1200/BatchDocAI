@@ -15,7 +15,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
   if (!job) notFound();
 
   const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value)")
+    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text)")
     .eq("job_id",jobId).eq("user_id",user.id).order("created_at",{ascending:true});
 
   const reviewFields=(files||[]).flatMap((file:any)=>(file.document_extractions||[]).map((field:any)=>{
@@ -43,7 +43,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     </section>
     <section className="panel">
       <h2>Uploaded files</h2>
-      {files?.map(file=><div className="sheet-row" key={file.id}><span>{file.original_filename}<small className="muted"> · {file.page_count} pages · {file.document_type}</small></span><strong>{file.status}</strong></div>)}
+      {files?.map(file=><div className="sheet-row" key={file.id}><div><span>{file.original_filename}<small className="muted"> · {file.page_count} pages · {file.document_type}</small></span>{(file.document_pages||[]).filter((page:any)=>page.extracted_text?.trim()).slice(0,3).map((page:any)=><details key={page.page_number} style={{marginTop:8}}><summary>Page {page.page_number} extracted text</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}}>{page.extracted_text.slice(0,4000)}</pre></details>)}</div><strong>{file.status}</strong></div>)}
     </section>
     <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count }))} />
     <section className="panel">
