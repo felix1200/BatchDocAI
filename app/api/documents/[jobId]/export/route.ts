@@ -50,11 +50,11 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
     });
   }
   if(format==="json") return new NextResponse(JSON.stringify({jobId,view:summary?"summary":"details",rows:exportRows},null,2),{
-    headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.json"`}
+    headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.json"`,"Cache-Control":"no-store"}
   });
   if(format!=="csv") return NextResponse.json({error:"Supported formats are csv, xlsx, and json."},{status:400});
   const csv=createCsv(headers,exportRows.map((row:any)=>headers.map(key=>row[key] ?? "")));
   return new NextResponse(csv,{
-    headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.csv"`}
+    headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}${summary?"-summary":""}.csv"`,"Cache-Control":"no-store"}
   });
 }
