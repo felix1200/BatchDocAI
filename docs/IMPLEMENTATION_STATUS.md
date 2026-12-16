@@ -32,7 +32,7 @@ Last updated: 2026-12-15
 ## Explicitly not enabled
 
 - No AI/OCR provider has been configured or called.
-- A user-triggered, chunked PDF text extraction route is being added. It extracts embedded text only; scanned-image OCR and AI field extraction remain disabled.
+- A user-triggered, chunked PDF text extraction route is implemented; it processes up to 10 pages per request and saves selectable text per page. It extracts embedded text only; scanned-image OCR and AI field extraction remain disabled.
 - Server-side upload finalization downloads and validates each private PDF, verifies its byte size and actual page count, and rejects damaged/encrypted files before saving page records.
 - Review/edit UI and CSV/JSON export routes are implemented. Free PDF text extraction stores per-page text, but structured invoice/contract fields still require an approved extraction provider. XLSX export is not implemented.
 - No Waffo product, webhook, or credit purchase is connected.
