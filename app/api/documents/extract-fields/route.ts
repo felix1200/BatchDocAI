@@ -14,8 +14,8 @@ const invoiceRules: Rule[] = [
   { key: "currency", labels: /\b(?:currency)\s*[:#-]?\s*(USD|EUR|GBP|CAD|AUD)\b/i, capture: 1 },
 ];
 const contractRules: Rule[] = [
-  { key: "party_a", labels: /\b(?:between|first\s*party|party\s*a|client|customer)\s*[:#-]?\s*(.{2,100})/i },
-  { key: "party_b", labels: /\b(?:and|second\s*party|party\s*b|provider|vendor|contractor)\s*[:#-]?\s*(.{2,100})/i },
+  { key: "party_a", labels: /\b(?:first\s*party|party\s*a|client|customer)\s*[:#-]?\s*(.{2,100})/i },
+  { key: "party_b", labels: /\b(?:second\s*party|party\s*b|provider|vendor|contractor)\s*[:#-]?\s*(.{2,100})/i },
   { key: "effective_date", labels: /\b(?:effective\s*date|commencement\s*date|starts?\s*on)\s*[:#-]?\s*(.{1,60})/i },
   { key: "end_date", labels: /\b(?:expiration\s*date|expiry\s*date|termination\s*date|ends?\s*on)\s*[:#-]?\s*(.{1,60})/i },
   { key: "payment_terms", labels: /\b(?:payment\s*terms|payment\s*schedule|fees?\s*and\s*payment)\s*[:#-]?\s*(.{2,300})/i },
@@ -30,9 +30,14 @@ function findCandidates(text: string, rule: Rule) {
   for (const block of text.split("\n")) {
     const line = block.trim();
     if (!line || line.length > 1000) continue;
+    const between = rule.key === "party_a"
+      ? line.match(/\bbetween\s+(.{2,100}?)\s+\band\b/i)
+      : rule.key === "party_b"
+        ? line.match(/\bbetween\s+.{2,100}?\s+\band\s+(.{2,100}?)(?=\s*(?:[,;.]|\(|$))/i)
+        : null;
     const match = rule.labels.exec(line);
-    if (!match) continue;
-    const raw = rule.capture ? match[rule.capture] : match[1];
+    if (!between && !match) continue;
+    const raw = between ? between[1] : rule.capture ? match?.[rule.capture] : match?.[1];
     if (!raw) continue;
     const value = clean(raw).replace(/[;,|]+$/, "").trim();
     if (!value) continue;
