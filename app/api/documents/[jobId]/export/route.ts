@@ -23,7 +23,7 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
   if(!job) return NextResponse.json({error:"Batch not found."},{status:404});
 
   const {data:files,error}=await supabase.from("document_files")
-    .select("original_filename,document_extractions(field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value)")
+    .select("original_filename,document_type,document_extractions(field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value)")
     .eq("job_id",jobId).eq("user_id",user.id);
   if(error) return NextResponse.json({error:error.message},{status:500});
 
