@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createXlsx } from "@/lib/export/xlsx";
+import { createCsv } from "@/lib/export/csv";
 
 export const runtime = "nodejs";
 
@@ -11,11 +12,6 @@ function asText(value:any) {
   if(value===null || value===undefined) return "";
   return typeof value==="string" ? value : JSON.stringify(value);
 }
-function csvCell(value:any) {
-  const text=asText(value);
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g,'""')}"` : text;
-}
-
 export async function GET(request:Request,{params}:{params:Promise<{jobId:string}>}) {
   const {jobId}=await params;
   const supabase=await createClient();
@@ -50,8 +46,8 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
     headers:{"Content-Type":"application/json; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.json"`}
   });
   if(format!=="csv") return NextResponse.json({error:"Supported formats are csv, xlsx, and json."},{status:400});
-  const csv=[headers.join(","),...rows.map(row=>headers.map(key=>csvCell((row as any)[key])).join(","))].join("\r\n");
-  return new NextResponse("\uFEFF"+csv,{
+  const csv=createCsv(headers,rows.map(row=>headers.map(key=>(row as any)[key])));
+  return new NextResponse(csv,{
     headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="batchdoc-${jobId}.csv"`}
   });
 }
