@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export type ReviewField = {
   id:string; filename:string; fieldKey:string; value:string; sourcePage:number|null;
@@ -8,7 +9,9 @@ export type ReviewField = {
 };
 
 export default function ReviewFields({jobId,fields}:{jobId:string;fields:ReviewField[]}) {
+  const router=useRouter();
   const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(fields.map(f=>[f.id,f.value])));
+  useEffect(()=>{setValues(Object.fromEntries(fields.map(f=>[f.id,f.value])));},[fields]);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
 
@@ -20,11 +23,12 @@ export default function ReviewFields({jobId,fields}:{jobId:string;fields:ReviewF
       const response=await fetch("/api/documents/"+jobId+"/review",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({updates})});
       const data=await response.json();
       setMessage(response.ok?"Saved "+data.updated+" corrected fields.":data.error||"Could not save changes.");
+      if(response.ok) router.refresh();
     } catch {setMessage("Network error while saving changes.");}
     finally {setBusy(false);}
   }
 
-  if(!fields.length) return <p className="muted">No extracted fields are available yet. The extraction worker has not been enabled.</p>;
+  if(!fields.length) return <p className="muted">No field suggestions yet. Extract selectable PDF text first, then use “Suggest fields” above. Scanned PDFs require OCR, which is not enabled.</p>;
 
   return <div>
     <div className="review-list">{fields.map(field=><div className="review-field" key={field.id}>
