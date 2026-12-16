@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
-import { detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE } from "@/lib/document-types";
+import { DOCUMENT_TYPES, detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE, type DocumentType } from "@/lib/document-types";
 
 export const runtime = "nodejs";
 
-type FinalFile = { name: string; size: number; pageCount: number; path: string };
+type FinalFile = { name: string; size: number; pageCount: number; path: string; documentType?: DocumentType };
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       !file ||
       typeof file.name !== "string" ||
       typeof file.path !== "string" ||
+      (file.documentType !== undefined && !DOCUMENT_TYPES.includes(file.documentType)) ||
       !Number.isInteger(file.size) ||
       !Number.isInteger(file.pageCount)
     ) {
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
     storage_path: file.path,
     file_size: file.size,
     page_count: file.pageCount,
-    document_type: detectDocumentType(file.name),
+    document_type: file.documentType || detectDocumentType(file.name),
     status: "uploaded",
   }));
 
