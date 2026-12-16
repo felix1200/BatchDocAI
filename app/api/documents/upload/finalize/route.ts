@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE } from "@/lib/document-types";
 
@@ -114,9 +115,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Upload is incomplete: ${file.name} is not present in private storage.` }, { status: 409 });
     }
 
-    const actualSize = Number(object.metadata?.size);
-    if (Number.isFinite(actualSize) && actualSize !== file.size) {
-      return NextResponse.json({ error: `Uploaded size does not match the selected file: ${file.name}.` }, { status: 409 });
+    // Do not trust browser-reported file size or page count. Download each
+    // private object and inspect the actual PDF on the server before recording it.
+    const { data: pdfBlob, error: downloadError } = await supabase.storage
+      .from("private-documents")
+      .download(file.path);
+    if (downloadError || !pdfBlob) {
+      return NextResponse.json({ error: `Could not verify uploaded file: ${file.name}.` }, { status: 409 });
+    }
+
+    if (pdfBlob.size !== file.size || pdfBlob.size <= 0 || pdfBlob.size > MAX_FILE_BYTES) {
+      return NextResponse.json({ error: `Uploaded file size does not match the selected file: ${file.name}.` }, { status: 409 });
+    }
+
+    try {
+      const bytes = await pdfBlob.arrayBuffer();
+      const pdf = await PDFDocument.load(bytes, { ignoreEncryption: false });
+      const actualPageCount = pdf.getPageCount();
+      if (actualPageCount < 1 || actualPageCount > MAX_PAGES_PER_FILE) {
+        return NextResponse.json({ error: `${file.name}: PDF must contain 1–100 pages.` }, { status: 422 });
+      }
+      if (actualPageCount !== file.pageCount) {
+        return NextResponse.json({
+          error: `${file.name}: the server detected ${actualPageCount} pages, but the browser reported ${file.pageCount}. Please upload the PDF again.`,
+        }, { status: 422 });
+      }
+    } catch {
+      return NextResponse.json({
+        error: `${file.name}: this file is not a valid readable PDF. Password-protected or damaged PDFs are not supported.`,
+      }, { status: 422 });
     }
   }
 
