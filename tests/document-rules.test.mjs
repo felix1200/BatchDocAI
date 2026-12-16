@@ -44,6 +44,17 @@ test("uses purchase-order-specific keys and date labels", () => {
   assert.equal("invoice_number" in result, false);
 });
 
+test("does not mislabel purchase-order references as invoice number or invoice date", () => {
+  const result = values("commercial_invoice", [
+    "Purchase Order Number: CG-PO-2026-077",
+    "Order Date: December 11, 2026",
+    "Invoice Date: December 12, 2026",
+    "Invoice Number: INV-2026-009",
+  ].join("\\n"));
+  assert.equal(result.invoice_number.value, "INV-2026-009");
+  assert.equal(result.invoice_date.value, "December 12, 2026");
+});
+
 test("extracts contract parties, dates, and payment terms", () => {
   const result = values("business_contract", [
     "Party A: Cedar Grove Design Studio LLC",
