@@ -117,3 +117,5 @@ Last updated: 2026-12-17
 - Waffo webhook deduplication now uses the provider-documented `eventType + eventId` key rather than hashing the raw body.
 
 - Processing-failure credit refunds now pay down outstanding payment-refund debt before restoring spendable balance. Waffo refund notifications must match the original provider order ID as well as the actual charged amount/currency.
+
+- Added covering indexes for document ownership, processing-event lookup, payment history, and reconciliation issue lookup.
