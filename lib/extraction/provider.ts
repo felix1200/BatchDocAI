@@ -1,5 +1,5 @@
 import type { DocumentType } from "../document-types";
-import { ExtractionResultSchema, type ExtractionResult } from "./schema";
+import { ExtractionResultSchema, type ExtractionResult } from "./schema.ts";
 
 export type ExtractionPageInput = {
   pageNumber: number;
