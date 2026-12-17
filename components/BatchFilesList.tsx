@@ -7,8 +7,8 @@ import type { DocumentType } from "@/lib/document-types";
 type BatchFile = {
   id:string; original_filename:string; file_size:number; page_count:number;
   document_type:string|null; status:string;
-  document_extractions:{id:string}[];
-  document_pages:{page_number:number;status:string;extracted_text:string|null}[];
+  document_extractions:{id:string}[] | null;
+  document_pages:{page_number:number;status:string;extracted_text:string|null}[] | null;
 };
 type Props = {jobId:string;files:BatchFile[]};
 
