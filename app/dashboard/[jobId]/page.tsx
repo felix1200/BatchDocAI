@@ -80,7 +80,9 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     .select("amount,event_type").eq("user_id", user.id)
     .in("event_type", ["free_trial_reservation", "free_trial_refund"]);
   const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
-  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);\n\n  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
+  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);
+
+  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
   const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
 
@@ -114,7 +116,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       page_count: file.page_count,
       document_pages: file.document_pages || [],
     }))} />
-    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} />
+    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} />
     <section className="panel">
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <h2>Extracted fields</h2>
