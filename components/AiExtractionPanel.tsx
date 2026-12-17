@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { estimateFreeAndPaidPages } from "@/lib/free-page-quota";
 
 type Props = {
   jobId: string;
@@ -22,10 +23,10 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
   if (!enabled) return null;
   if (!["uploaded", "queued", "processing"].includes(jobStatus)) return null;
 
-  const freePagesForBatch = jobStatus === "uploaded"
-    ? Math.min(totalPages, freePagesRemaining)
-    : freePagesReserved;
-  const estimatedPaidPages = Math.max(0, totalPages - freePagesForBatch);
+  const { freePages: freePagesForBatch, paidPages: estimatedPaidPages } = estimateFreeAndPaidPages(
+    totalPages,
+    jobStatus === "uploaded" ? freePagesRemaining : freePagesReserved,
+  );
 
   async function start() {
     if (busy) return;
