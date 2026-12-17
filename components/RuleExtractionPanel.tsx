@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getRuleExtractionReadiness } from "@/lib/document-extraction/readiness";
 
 type PageInput = { page_number: number; status: string; extracted_text: string | null };
 type FileInput = {
@@ -12,15 +13,6 @@ type FileInput = {
   document_pages: PageInput[];
 };
 
-const supportedTypes = new Set(["commercial_invoice", "business_contract", "purchase_order"]);
-
-function readiness(file: FileInput) {
-  const supported = supportedTypes.has(file.document_type || "");
-  const pages = file.document_pages || [];
-  const complete = pages.length === file.page_count &&
-    pages.every(page => page.status === "completed" && typeof page.extracted_text === "string");
-  return { supported, complete, ready: supported && complete };
-}
 
 export default function RuleExtractionPanel({ jobId, files }: { jobId: string; files: FileInput[] }) {
   const router = useRouter();
@@ -30,7 +22,7 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
   const [progress, setProgress] = useState("");
   const [failures, setFailures] = useState<string[]>([]);
 
-  const readyFiles = useMemo(() => files.filter(file => readiness(file).ready), [files]);
+  const readyFiles = useMemo(() => files.filter(file => getRuleExtractionReadiness(file).ready), [files]);
   const skippedFiles = files.length - readyFiles.length;
 
   async function requestSuggestions(file: FileInput) {
@@ -100,7 +92,7 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
       <span className="muted">Processes files one at a time; corrected fields are preserved.</span>
     </div>
     {files.map(file => {
-      const state = readiness(file);
+      const state = getRuleExtractionReadiness(file);
       const reason = !state.supported ? "Choose Invoice, Contract, or Purchase Order" : !state.complete ? "Extract text from every page first" : "Ready";
       return <div className="sheet-row" key={file.id}>
         <div>
