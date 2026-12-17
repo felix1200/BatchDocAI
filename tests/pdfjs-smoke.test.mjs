@@ -19,7 +19,7 @@ async function extractPageText(bytes, pageNumber = 1) {
       .join(" ")
       .trim();
   } finally {
-    await pdf.destroy();
+    await loadingTask.destroy();
   }
 }
 
