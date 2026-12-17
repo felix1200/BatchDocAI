@@ -3,8 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import ReviewFields from "@/components/ReviewFields";
 import ExtractTextPanel from "@/components/ExtractTextPanel";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
-import DocumentTypeEditor from "@/components/DocumentTypeEditor";
-import type { DocumentType } from "@/lib/document-types";
+import BatchFilesList from "@/components/BatchFilesList";
 
 export default async function JobPage({ params }: { params: Promise<{jobId:string}> }) {
   const { jobId } = await params;
@@ -46,24 +45,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     </section>
     <section className="panel">
       <h2>Uploaded files</h2>
-      {files?.map(file=><div className="sheet-row" key={file.id}>
-        <div style={{flex:1,minWidth:0}}>
-          <span>{file.original_filename}<small className="muted"> · {file.page_count} pages</small></span>
-          <DocumentTypeEditor
-            jobId={jobId}
-            fileId={file.id}
-            filename={file.original_filename}
-            documentType={file.document_type as DocumentType}
-            hasSuggestions={(file.document_extractions||[]).length>0}
-            isUploaded={file.status === "uploaded"}
-          />
-          {(file.document_pages||[]).filter((page:any)=>page.extracted_text?.trim()).slice(0,3).map((page:any)=><details key={page.page_number} style={{marginTop:8}}>
-            <summary>Page {page.page_number} extracted text</summary>
-            <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}}>{page.extracted_text.slice(0,4000)}</pre>
-          </details>)}
-        </div>
-        <strong>{file.status}</strong>
-      </div>)}
+      <BatchFilesList jobId={jobId} files={(files||[]) as any} />
     </section>
     <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count }))} />
     <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type }))} />
