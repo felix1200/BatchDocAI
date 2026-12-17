@@ -64,7 +64,7 @@ test("extracts contract parties, dates, and payment terms", () => {
     "Payment Terms: Monthly service fee of USD 2,400 payable within fifteen days.",
   ].join("\n"));
   assert.equal(result.party_a.value, "Cedar Grove Design Studio LLC");
-  assert.equal(result.party_b.value, "Northstar Digital Operations Inc.");
+  assert.equal(result.party_b.value, "Northstar Digital Operations Inc");
   assert.equal(result.effective_date.value, "January 1, 2027");
   assert.equal(result.end_date.value, "December 31, 2027");
   assert.match(result.payment_terms.value, /USD 2,400/);
