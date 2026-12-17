@@ -77,7 +77,7 @@ test("deduplicates contract party names repeated on signature pages", () => {
     "company, and Party B: Northstar Digital Operations Inc., a fictional Washington corporation.",
     "Party A — Cedar Grove Design Studio LLC",
     "Party B — Northstar Digital Operations Inc.",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(result.party_a.value, "Cedar Grove Design Studio LLC");
   assert.equal(result.party_b.value, "Northstar Digital Operations Inc.");
   assert.equal(result.party_a.page, 1);
