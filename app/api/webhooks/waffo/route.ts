@@ -81,7 +81,8 @@ export async function POST(request: Request) {
         p_payload: safePayload,
       });
       if (error) {
-        return NextResponse.json({ error: "Payment notification could not be processed." }, { status: 500 });
+        const status = error.code === "22023" || error.code === "P0002" ? 422 : 500;
+        return NextResponse.json({ error: "Payment notification could not be processed." }, { status });
       }
       return NextResponse.json({ received: true, credited: fulfilled === true });
     } catch {
@@ -119,7 +120,8 @@ export async function POST(request: Request) {
       p_payload: safePayload,
     });
     if (error) {
-      return NextResponse.json({ error: "Refund notification could not be processed." }, { status: 500 });
+      const status = error.code === "22023" || error.code === "P0002" ? 422 : 500;
+      return NextResponse.json({ error: "Refund notification could not be processed." }, { status });
     }
     return NextResponse.json({ received: true, refundApplied: refunded === true });
   } catch {
