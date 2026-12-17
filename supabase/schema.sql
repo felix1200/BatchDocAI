@@ -15,6 +15,7 @@ create table public.profiles (
 create table public.credit_accounts (
   user_id uuid primary key references auth.users(id) on delete cascade,
   balance integer not null default 0 check (balance >= 0),
+  debt integer not null default 0 check (debt >= 0),
   updated_at timestamptz not null default now()
 );
 
@@ -38,6 +39,9 @@ create table public.payment_orders (
   provider_order_id text unique,
   product_code text not null,
   amount_minor integer not null check (amount_minor > 0),
+  charged_amount_minor bigint,
+  refunded_amount_minor bigint not null default 0 check (refunded_amount_minor >= 0),
+  refunded_credits integer not null default 0 check (refunded_credits >= 0 and refunded_credits <= credits),
   currency text not null default 'USD',
   credits integer not null check (credits > 0),
   status text not null default 'pending' check (status in ('pending','paid','failed','cancelled','refunded')),

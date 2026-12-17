@@ -67,3 +67,31 @@ The live database migration `20261217080358_separate_ai_page_processing_state` w
 - This is resumable request-driven processing, not an always-on background worker. Long batches may require the user to press Continue. Provider credentials, pricing, OCR, payment product configuration, and live end-to-end tests remain prerequisites before enabling production charging.
 
 - Added a file-level AI processing lease timestamp to recover interrupted serverless invocations without using a nonexistent `updated_at` column. Expired leases are retried only while the attempt budget remains; exhausted files are marked failed.
+
+
+## Waffo payment security closure
+
+# Implementation status
+
+Last updated: 2026-12-17
+
+## Implemented in main
+
+- Waffo Pancake webhook verifies the signed raw body and processes one-time order completion and successful refund events.
+- Payment fulfillment checks the provider-reported charged amount and currency against the locally stored package amount before crediting.
+- Refund handling is idempotent, supports cumulative partial refunds, reverses credits proportionally, and records a credit debt when refunded credits have already been spent. Future purchases repay debt before adding spendable balance.
+- Payment orders retain the actual charged amount, cumulative refunded amount, and reversed-credit total.
+- Webhook event payloads are reduced to an allowlisted audit shape; no raw buyer details are persisted.
+
+## Live Supabase project
+
+- Project ref: pygtnjgatzowvcbziihz
+- RLS enabled on application tables; payment webhook events remain server-only.
+- Payment fulfillment and refund RPCs are executable only by service_role.
+
+## Remaining payment validation
+
+- Waffo merchant credentials, product IDs/prices, webhook registration, and sandbox tests still need to be configured and verified.
+- The current package checkout has no coupon support. Payment fulfillment intentionally rejects a charged amount that differs from the configured package price.
+- A Waffo refund event must include the actual refunded amount, original charged amount, and USD currency. If the provider omits these fields, the webhook fails closed and requires manual reconciliation rather than guessing.
+- No real payment has been processed by this application yet.

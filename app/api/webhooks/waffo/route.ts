@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyWebhook } from "@waffo/pancake-ts";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { parseUsdAmountToMinor } from "@/lib/waffo/money";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,6 +14,14 @@ type PancakeEvent = {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function validCurrency(value: unknown): value is string {
+  return typeof value === "string" && value.toUpperCase() === "USD";
+}
+
+function providerOrderId(data: Record<string, unknown>): string | null {
+  return typeof data.orderId === "string" && data.orderId.length > 0 ? data.orderId : null;
+}
+
 export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get("x-waffo-signature");
@@ -21,50 +30,99 @@ export async function POST(request: Request) {
   }
 
   let event: PancakeEvent;
-  let payload: Record<string, unknown>;
   try {
     event = verifyWebhook(rawBody, signature) as unknown as PancakeEvent;
-    payload = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid Waffo webhook signature or payload." }, { status: 401 });
   }
 
-  if (event.eventType !== "order.completed") {
+  if (event.eventType !== "order.completed" && event.eventType !== "refund.succeeded") {
     return NextResponse.json({ received: true, ignored: true });
   }
 
   const data = event.data;
   const externalOrderId = data?.orderMerchantExternalId;
-  if (typeof externalOrderId !== "string" || !UUID_PATTERN.test(externalOrderId)) {
+  if (!data || typeof externalOrderId !== "string" || !UUID_PATTERN.test(externalOrderId)) {
     return NextResponse.json({ error: "Missing valid merchant order reference." }, { status: 400 });
   }
 
-  const providerOrderId = typeof data?.orderId === "string" ? data.orderId : null;
+  const currency = data.currency;
+  if (!validCurrency(currency)) {
+    return NextResponse.json({ error: "Unsupported or missing payment currency." }, { status: 422 });
+  }
+
   const eventId = createHash("sha256").update(rawBody).digest("hex");
+  const orderId = providerOrderId(data);
+  const admin = createAdminClient();
+
+  if (event.eventType === "order.completed") {
+    const chargedAmountMinor = parseUsdAmountToMinor(data.chargedAmount);
+    if (chargedAmountMinor === null || !orderId) {
+      return NextResponse.json({ error: "Missing valid charged amount or provider order ID." }, { status: 422 });
+    }
+
+    const safePayload = {
+      eventType: event.eventType,
+      orderMerchantExternalId: externalOrderId,
+      orderId,
+      chargedAmount: data.chargedAmount,
+      chargedAmountMinor,
+      currency,
+      product: data.product ?? null,
+    };
+
+    try {
+      const { data: fulfilled, error } = await admin.rpc("fulfill_pancake_order", {
+        p_order_external_id: externalOrderId,
+        p_provider_order_id: orderId,
+        p_provider_event_id: eventId,
+        p_charged_amount_minor: chargedAmountMinor,
+        p_currency: currency,
+        p_payload: safePayload,
+      });
+      if (error) {
+        return NextResponse.json({ error: "Payment notification could not be processed." }, { status: 500 });
+      }
+      return NextResponse.json({ received: true, credited: fulfilled === true });
+    } catch {
+      return NextResponse.json({ error: "Payment notification could not be processed." }, { status: 500 });
+    }
+  }
+
+  const refundedAmountMinor = parseUsdAmountToMinor(data.refundedAmount);
+  const originalChargedAmountMinor = parseUsdAmountToMinor(data.originalChargedAmount);
+  if (refundedAmountMinor === null || originalChargedAmountMinor === null) {
+    return NextResponse.json({ error: "Missing valid refund amount details." }, { status: 422 });
+  }
+
   const safePayload = {
     eventType: event.eventType,
     orderMerchantExternalId: externalOrderId,
-    orderId: providerOrderId,
-    total: data?.total ?? null,
-    currency: data?.currency ?? null,
-    product: data?.product ?? null,
+    refundTicketMerchantExternalId:
+      typeof data.refundTicketMerchantExternalId === "string" ? data.refundTicketMerchantExternalId : null,
+    orderId,
+    refundedAmount: data.refundedAmount,
+    refundedAmountMinor,
+    originalChargedAmount: data.originalChargedAmount,
+    originalChargedAmountMinor,
+    currency,
   };
 
   try {
-    const admin = createAdminClient();
-    const { data: fulfilled, error } = await admin.rpc("fulfill_pancake_order", {
+    const { data: refunded, error } = await admin.rpc("refund_pancake_order", {
       p_order_external_id: externalOrderId,
-      p_provider_order_id: providerOrderId,
+      p_provider_order_id: orderId,
       p_provider_event_id: eventId,
+      p_refunded_amount_minor: refundedAmountMinor,
+      p_original_charged_amount_minor: originalChargedAmountMinor,
+      p_currency: currency,
       p_payload: safePayload,
     });
-
     if (error) {
-      return NextResponse.json({ error: "Payment notification could not be processed." }, { status: 500 });
+      return NextResponse.json({ error: "Refund notification could not be processed." }, { status: 500 });
     }
-
-    return NextResponse.json({ received: true, credited: fulfilled === true });
+    return NextResponse.json({ received: true, refundApplied: refunded === true });
   } catch {
-    return NextResponse.json({ error: "Payment notification could not be processed." }, { status: 500 });
+    return NextResponse.json({ error: "Refund notification could not be processed." }, { status: 500 });
   }
 }
