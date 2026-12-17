@@ -40,3 +40,8 @@ The configured price (in cents) must match the product's USD price in Waffo. Cre
 ## Production environment switch
 
 After approval, replace the TEST merchant credentials with production credentials and configure the live product IDs, prices, and credit quantities. No further payment-code rewrite is intended for this environment switch. Optional webhook public-key overrides are `WAFFO_WEBHOOK_TEST_PUBLIC_KEY` and `WAFFO_WEBHOOK_PROD_PUBLIC_KEY`; the official SDK also includes default platform keys.
+
+
+## Manual reconciliation
+
+If Waffo omits a charged/refunded amount, sends an unsupported currency, or reports an order/product mismatch, the webhook acknowledges the signed event only after recording it in `payment_reconciliation_issues`. No credits are granted or reversed for these events. Inspect unresolved rows (`resolved_at is null`) and reconcile them against Waffo's merchant dashboard before marking them resolved. The issue log stores only allowlisted transaction fields and no buyer email or document content.
