@@ -29,6 +29,12 @@ function valueOf(row: ExportField): unknown {
     : row.field_value;
 }
 
+function toCellValue(value: unknown): string | number | boolean | null | undefined {
+  if (value === null || value === undefined) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  return JSON.stringify(value);
+}
+
 export async function GET(request: Request, { params }: { params: Promise<{ jobId: string }> }) {
   const { jobId } = await params;
   const supabase = await createClient();
@@ -69,7 +75,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
     : rows;
 
   if (format === "xlsx") {
-    const workbook = createXlsx(headers, exportRows.map(row => headers.map(key => row[key] ?? "")));
+    const workbook = createXlsx(headers, exportRows.map(row => headers.map(key => toCellValue(row[key]) ?? "")));
     return new NextResponse(new Uint8Array(workbook), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
