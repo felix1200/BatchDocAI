@@ -1,44 +1,47 @@
 # BatchDoc AI
 
-Batch Contract & Invoice Extractor — a standalone Next.js application for batch PDF intake and structured document data extraction.
+BatchDoc AI is a Next.js application for batch PDF intake, scanned-document OCR, AI-assisted field extraction, human review, and structured exports.
 
-## Current implementation
+## Product workflow
 
-- Next.js App Router + TypeScript.
-- Supabase Auth using cookie-based SSR sessions and email magic links.
-- Independent Supabase project: `pygtnjgatzowvcbziihz` (US West).
-- Private PDF storage bucket: `private-documents`.
-- Authenticated batch upload flow using signed direct-to-Supabase Storage uploads (large files bypass the Vercel function body limit), with client-side PDF checks and limits: 20 files, 30 MB/file, 100 estimated pages/file, 500 estimated pages/batch.
-- User-owned job/file/page records protected by Supabase RLS.
-- SEO landing pages for commercial invoice, business contract, and purchase order extraction.
-- Dashboard displays credit balance and uploaded batch history.
-- CI workflow runs TypeScript checks and Next.js production build.
+1. Sign in with Supabase email magic link.
+2. Upload up to 20 PDF files per batch (30 MB and 100 pages per file; 500 pages per batch).
+3. Extract selectable PDF text for free.
+4. Recognize scanned/image-only pages with the configured Mistral OCR provider.
+5. Run AI-assisted field extraction for commercial invoices, purchase orders, and business contracts.
+6. Review source-page evidence, correct fields, and export detailed or per-document CSV/XLSX/JSON results.
+7. Delete completed or failed batches, including private PDFs and derived page data.
 
-## Not yet enabled
+AI fields are suggestions and always require human review. The current AI adapter supports OpenAI-compatible Chat Completions endpoints with JSON mode. OCR uses the Mistral OCR REST API. Both providers are disabled until server-side environment variables are configured.
 
-- AI/OCR extraction provider and asynchronous worker.
-- No extraction results are produced until an AI/OCR provider and worker are connected. The review/edit UI and CSV/JSON export routes are in place for future extraction results.
-- XLSX export.
-- Waffo checkout, webhook verification, and credit top-ups.
-- Production deployment and domain.
+## Billing
 
-Client-reported page counts are estimates and must be independently verified by the future server-side worker before any credit reservation. Uploads are stored privately but are **not processed**. No credits are deducted during upload. New accounts start at zero credits. Do not upload confidential or regulated documents until the production privacy and data-processing terms are published.
+Waffo Pancake authenticated checkout is integrated. The server creates a local order tied to the exact configured Waffo product, and only a signature-verified order.completed webhook can grant credits. refund.succeeded notifications reverse credits proportionally. If refunded credits have already been spent, the account records debt and future purchases or processing refunds repay that debt first.
+
+One credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page credits are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
+
+## Infrastructure
+
+- Next.js App Router, TypeScript, React.
+- Supabase Auth, PostgreSQL, RLS, and private Storage bucket private-documents.
+- Vercel deployment.
+- Waffo Pancake payment checkout and webhook verification.
+- OpenAI-compatible AI extraction provider (configurable).
+- Mistral OCR provider (configurable).
+- Request-driven resumable processing; one file or OCR chunk is processed per bounded request. No always-on worker is required.
 
 ## Local development
 
-1. Copy `.env.example` to `.env.local`.
-2. Install dependencies with `npm install`.
-3. Run `npm run dev`.
+1. Copy .env.example to .env.local.
+2. Install dependencies with npm install.
+3. Run npm run dev.
 
-## Environment
+## Production setup
 
-Browser-safe variables:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-- `NEXT_PUBLIC_APP_URL`
+Follow docs/PRODUCTION_SETUP.md and docs/IMPLEMENTATION_STATUS.md. The /api/health endpoint reports configuration checks and a launchReady boolean.
 
-Server-only secrets will be added only when the corresponding integration is implemented. Never expose Supabase secret/service-role keys in `NEXT_PUBLIC_*` variables.
+Never expose SUPABASE_SECRET_KEY, Waffo private keys, or AI/OCR API keys through NEXT_PUBLIC_* variables. Do not commit secrets.
 
 ## Independent infrastructure
 
-This repository is paired with its own Supabase project. It must not reuse Rainbow Breath / OurStory AI database tables, storage, payment products, credit balances, or secrets.
+This repository uses its own Supabase project (pygtnjgatzowvcbziihz). It must not reuse Rainbow Breath / OurStory AI database tables, storage, payment products, credit balances, or secrets.
