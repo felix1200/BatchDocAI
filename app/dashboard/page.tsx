@@ -16,12 +16,12 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false })
     .limit(25);
 
-  const { data: account } = await supabase.from("credit_accounts").select("balance").eq("user_id",user.id).maybeSingle();
+  const { data: account } = await supabase.from("credit_accounts").select("balance,debt").eq("user_id",user.id).maybeSingle();
 
   return <main className="dashboard">
     <div className="eyebrow">Workspace</div>
     <h1>Your document batches</h1>
-    <p className="muted">Signed in as {user.email}. Available credits: <strong>{account?.balance ?? 0}</strong>.</p>
+    <p className="muted">Signed in as {user.email}. Available credits: <strong>{account?.balance ?? 0}</strong>.{(account?.debt || 0) > 0 ? <> Outstanding credit adjustment: <strong>{account?.debt}</strong>. New purchases first repay this amount.</> : null}</p>
     <div className="actions"><Link className="button" href="/pricing">Buy credits</Link><Link className="secondary" href="/billing/history">Payment history</Link></div>
     <UploadPanel />
     <section className="panel">

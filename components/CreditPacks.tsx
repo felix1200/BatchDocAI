@@ -8,7 +8,7 @@ function formatPrice(amountMinor: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amountMinor / 100);
 }
 
-export default function CreditPacks({ packs, signedIn }: { packs: CreditPack[]; signedIn: boolean }) {
+export default function CreditPacks({ packs, signedIn, debt = 0 }: { packs: CreditPack[]; signedIn: boolean; debt?: number }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -53,5 +53,6 @@ export default function CreditPacks({ packs, signedIn }: { packs: CreditPack[]; 
     </div>
     {error && <p className="notice" role="alert">{error}</p>}
     <p className="notice">Credits are added only after a verified Waffo Pancake payment notification. Returning from checkout alone does not add credits.</p>
+    {debt > 0 && <p className="notice">Your account currently has an outstanding adjustment of {debt} credits. New purchases first repay this amount; only the remaining credits become available to spend.</p>}
   </>;
 }

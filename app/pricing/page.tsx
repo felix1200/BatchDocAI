@@ -12,12 +12,15 @@ export default async function PricingPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const packs = getCreditPacks();
+  const { data: account } = user
+    ? await supabase.from("credit_accounts").select("debt").eq("user_id", user.id).maybeSingle()
+    : { data: null };
 
   return <main className="dashboard">
     <div className="eyebrow">Usage-based pricing</div>
     <h1>Choose a credit package</h1>
     <p className="muted">One credit is used for each page successfully processed by AI field extraction. Credits are reserved before a batch starts and only completed pages are charged. Credits for failed or unprocessed pages are returned automatically.</p>
-    <CreditPacks packs={packs} signedIn={Boolean(user)} />
+    <CreditPacks packs={packs} signedIn={Boolean(user)} debt={account?.debt ?? 0} />
     {!packs.length && <p className="notice">Credit packages are being configured. Please check back shortly.</p>}
     <section className="panel">
       <h2>What uses credits?</h2>
