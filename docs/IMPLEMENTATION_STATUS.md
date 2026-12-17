@@ -95,3 +95,10 @@ Last updated: 2026-12-17
 - The current package checkout has no coupon support. Payment fulfillment intentionally rejects a charged amount that differs from the configured package price.
 - A Waffo refund event must include the actual refunded amount, original charged amount, and USD currency. If the provider omits these fields, the webhook fails closed and requires manual reconciliation rather than guessing.
 - No real payment has been processed by this application yet.
+
+
+## Additional Waffo integrity checks
+
+- Checkout stores the exact Waffo product ID in the local payment order and includes the product ID/code in merchant-controlled order metadata. The signed `order.completed` webhook must echo both values, and the database compares them to the pending order before granting credits.
+- The legacy four-argument fulfillment RPC and the intermediate amount-only overload have been removed; only the current service-role-only RPC is executable.
+- Webhook amount parsing accepts only exact USD display values with at most two decimal places. Missing provider-reported charged/refunded amounts fail closed.

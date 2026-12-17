@@ -57,7 +57,12 @@ export async function POST(request: Request) {
 
   if (event.eventType === "order.completed") {
     const chargedAmountMinor = parseUsdAmountToMinor(data.chargedAmount);
-    if (chargedAmountMinor === null || !orderId) {
+    const orderMetadata = data.orderMetadata && typeof data.orderMetadata === "object"
+      ? data.orderMetadata as Record<string, unknown>
+      : null;
+    const productId = orderMetadata?.batchdocProductId;
+    const productCode = orderMetadata?.batchdocProductCode;
+    if (chargedAmountMinor === null || !orderId || typeof productId !== "string" || typeof productCode !== "string") {
       return NextResponse.json({ error: "Missing valid charged amount or provider order ID." }, { status: 422 });
     }
 
@@ -68,7 +73,9 @@ export async function POST(request: Request) {
       chargedAmount: data.chargedAmount,
       chargedAmountMinor,
       currency,
-      product: data.product ?? null,
+      productName: data.productName ?? null,
+      productId,
+      productCode,
     };
 
     try {
@@ -78,6 +85,8 @@ export async function POST(request: Request) {
         p_provider_event_id: eventId,
         p_charged_amount_minor: chargedAmountMinor,
         p_currency: currency,
+        p_product_id: productId,
+        p_product_code: productCode,
         p_payload: safePayload,
       });
       if (error) {

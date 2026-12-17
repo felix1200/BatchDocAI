@@ -42,6 +42,7 @@ export async function POST(request: Request) {
       amount_minor: pack.amountMinor,
       currency: pack.currency,
       credits: pack.credits,
+      provider_product_id: pack.productId,
       status: "pending",
     })
     .select("id")
@@ -59,6 +60,10 @@ export async function POST(request: Request) {
       buyerIdentity: user.id,
       buyerEmail: user.email ?? undefined,
       orderMerchantExternalId: order.id,
+      metadata: {
+        batchdocProductId: pack.productId,
+        batchdocProductCode: pack.code,
+      },
       successUrl: new URL("/billing/success", process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).toString(),
     });
 
