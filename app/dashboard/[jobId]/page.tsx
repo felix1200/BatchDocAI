@@ -76,7 +76,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     };
   }));
 
-  const { data: freeLedger } = await supabase.from("credit_ledger")\n    .select("amount,event_type").eq("user_id", user.id)\n    .in("event_type", ["free_trial_reservation", "free_trial_refund"]);\n  const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));\n  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);\n\n  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
+  const { data: freeLedger } = await supabase.from("credit_ledger")
+    .select("amount,event_type").eq("user_id", user.id)
+    .in("event_type", ["free_trial_reservation", "free_trial_refund"]);
+  const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
+  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);\n\n  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
   const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
 
