@@ -66,13 +66,19 @@ export class DisabledExtractionProvider implements ExtractionProvider {
 export class OpenAICompatibleExtractionProvider implements ExtractionProvider {
   readonly id: string;
   private readonly endpoint: string;
+  private readonly apiKey: string;
+  private readonly model: string;
+  private readonly fetchImpl: typeof fetch;
 
   constructor(
-    private readonly apiKey: string,
-    private readonly model: string,
+    apiKey: string,
+    model: string,
     baseUrl: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    fetchImpl: typeof fetch = fetch,
   ) {
+    this.apiKey = apiKey;
+    this.model = model;
+    this.fetchImpl = fetchImpl;
     const parsed = new URL(baseUrl);
     if (parsed.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(parsed.hostname)) {
       throw new Error("DOCUMENT_AI_BASE_URL_MUST_USE_HTTPS");
