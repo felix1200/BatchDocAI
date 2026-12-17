@@ -92,7 +92,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
     },
   });
   if (format !== "csv") return NextResponse.json({ error: "Supported formats are csv, xlsx, and json." }, { status: 400 });
-  const csv = createCsv(headers, exportRows.map(row => headers.map(key => row[key] ?? "")));
+  const csv = createCsv(headers, exportRows.map(row => headers.map(key => toCellValue(row[key]) ?? "")));
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
