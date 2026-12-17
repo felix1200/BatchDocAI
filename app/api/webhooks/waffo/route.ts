@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyWebhook } from "@waffo/pancake-ts";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 type PancakeEvent = {
   eventType: string;
+  eventId?: string;
   data?: Record<string, unknown>;
 };
 
@@ -51,7 +51,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unsupported or missing payment currency." }, { status: 422 });
   }
 
-  const eventId = createHash("sha256").update(rawBody).digest("hex");
+  if (typeof event.eventId !== "string" || !event.eventId) {
+    return NextResponse.json({ error: "Missing Waffo event identifier." }, { status: 400 });
+  }
+  const eventId = event.eventType + ":" + event.eventId;
   const orderId = providerOrderId(data);
   const admin = createAdminClient();
 

@@ -45,6 +45,15 @@ export async function POST(request: Request) {
     .eq("id", body.jobId).eq("user_id", user.id).maybeSingle();
   if (jobReadError || !job) return NextResponse.json({ error: "Batch not found." }, { status: 404 });
 
+  const { data: jobFiles, error: jobFilesError } = await admin.from("document_files")
+    .select("id,document_type").eq("job_id", job.id).eq("user_id", user.id);
+  if (jobFilesError || !jobFiles || jobFiles.length !== job.total_files) {
+    return NextResponse.json({ error: "Could not verify all files in this batch." }, { status: 409 });
+  }
+  if (jobFiles.some(file => file.document_type === "unknown")) {
+    return NextResponse.json({ error: "Set a supported document type for every file before starting AI extraction." }, { status: 422 });
+  }
+
   if (job.status === "uploaded") {
     const { error: reserveError } = await admin.rpc("reserve_document_job_credits", {
       p_job_id: job.id,
@@ -130,15 +139,18 @@ export async function POST(request: Request) {
         }
         if (nextFile.document_type === "unknown") throw new Error("UNSUPPORTED_DOCUMENT_TYPE");
 
-        const { error: pageClaimError } = await admin.from("document_pages")
-          .update({
-            ai_status: "processing",
-            ai_attempts: (pages[0]?.ai_attempts ?? 0) + 1,
-            ai_processing_started_at: new Date().toISOString(),
-            ai_error_code: null,
-          })
-          .eq("file_id", nextFile.id).eq("ai_status", "queued");
-        if (pageClaimError) throw new Error("PAGE_CLAIM_FAILED");
+        if (pages.some(page => page.ai_status !== "queued")) throw new Error("PAGE_STATE_NOT_QUEUED");
+        for (const page of pages) {
+          const { data: claimedPage, error: pageClaimError } = await admin.from("document_pages")
+            .update({
+              ai_status: "processing",
+              ai_attempts: (page.ai_attempts || 0) + 1,
+              ai_processing_started_at: new Date().toISOString(),
+              ai_error_code: null,
+            })
+            .eq("id", page.id).eq("ai_status", "queued").select("id").maybeSingle();
+          if (pageClaimError || !claimedPage) throw new Error("PAGE_CLAIM_FAILED");
+        }
 
         const result = await provider.extract({
           fileName: nextFile.original_filename,
@@ -184,7 +196,8 @@ export async function POST(request: Request) {
         const { data: attemptRows } = await admin.from("document_pages")
           .select("ai_attempts").eq("file_id", nextFile.id);
         const attempts = Math.max(0, ...(attemptRows || []).map(row => row.ai_attempts || 0));
-        const retry = attempts < MAX_ATTEMPTS;
+        const nonRetryable = ["SELECTABLE_TEXT_REQUIRED", "UNSUPPORTED_DOCUMENT_TYPE", "PAGE_STATE_NOT_QUEUED", "PAGE_CLAIM_FAILED"].includes(code);
+        const retry = !nonRetryable && attempts < MAX_ATTEMPTS;
         await admin.from("document_pages").update({
           ai_status: retry ? "queued" : "failed",
           ai_error_code: code,
@@ -241,12 +254,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Processing finished but credit settlement needs retry. Please contact support with the batch ID." }, { status: 500 });
   }
 
+  const { data: settledJob } = await admin.from("document_jobs")
+    .select("reserved_credits").eq("id", job.id).maybeSingle();
+  const reservedCredits = settledJob?.reserved_credits ?? job.reserved_credits;
   return NextResponse.json({
     status: finalStatus,
     done: true,
     completedPages: completed,
     failedPages: failed,
     chargedCredits: completed,
-    refundedCredits: job.reserved_credits - completed,
+    refundedCredits: Math.max(0, reservedCredits - completed),
   });
 }

@@ -6,7 +6,6 @@ export function parseOcrPages(payload: unknown, expectedPages: number): OcrPageT
   }
   const pages = (payload as { pages: unknown[] }).pages;
   if (pages.length !== expectedPages) throw new Error("OCR_PAGE_COUNT_MISMATCH");
-
   return pages.map((entry, position) => {
     if (!entry || typeof entry !== "object") throw new Error("OCR_INVALID_PAGE");
     const item = entry as { index?: unknown; markdown?: unknown };
@@ -22,18 +21,13 @@ export function getOcrConfiguration() {
   const endpoint = process.env.DOCUMENT_OCR_BASE_URL || "https://api.mistral.ai/v1/ocr";
   const model = process.env.DOCUMENT_OCR_MODEL || "mistral-ocr-latest";
   if (!enabled) return null;
-  if (!apiKey || !model) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
-  const parsed = new URL(endpoint);
-  if (parsed.protocol !== "https:") throw new Error("OCR_ENDPOINT_MUST_USE_HTTPS");
+  if (!apiKey) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
+  if (new URL(endpoint).protocol !== "https:") throw new Error("OCR_ENDPOINT_MUST_USE_HTTPS");
   return { apiKey, endpoint, model };
 }
 
 export function isOcrProviderConfigured() {
-  try {
-    return getOcrConfiguration() !== null;
-  } catch {
-    return false;
-  }
+  try { return getOcrConfiguration() !== null; } catch { return false; }
 }
 
 export async function requestMistralOcr(
@@ -47,20 +41,20 @@ export async function requestMistralOcr(
   const response = await fetchImpl(config.endpoint, {
     method: "POST",
     headers: {
-      Authorization: \`Bearer \${config.apiKey}\`,
+      Authorization: "Bearer " + config.apiKey,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
       model: config.model,
       document: {
         type: "document_url",
-        document_url: \`data:application/pdf;base64,\${base64}\`,
+        document_url: "data:application/pdf;base64," + base64,
       },
       include_blocks: false,
       include_image_base64: false,
     }),
     signal: AbortSignal.timeout(50_000),
   });
-  if (!response.ok) throw new Error(\`OCR_PROVIDER_HTTP_\${response.status}\`);
+  if (!response.ok) throw new Error("OCR_PROVIDER_HTTP_" + response.status);
   return parseOcrPages(await response.json(), expectedPages);
 }

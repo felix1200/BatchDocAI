@@ -49,10 +49,14 @@ export function validateProviderOutputForInput(value: unknown, input: Extraction
   }
 
   // AI suggestions are never treated as verified facts. A person must review them.
-  return {
-    ...result,
-    fields: result.fields.map(field => ({ ...field, reviewRequired: true })),
-  };
+  const returned = new Map(result.fields.map(field => [field.key, field]));
+  const completeFields = ALLOWED_FIELDS[input.documentType].map(key => {
+    const field = returned.get(key);
+    return field ? { ...field, reviewRequired: true } : {
+      key, value: null, sourcePage: null, evidence: null, confidence: null, reviewRequired: true,
+    };
+  });
+  return { ...result, fields: completeFields };
 }
 
 /** No provider is called unless explicitly enabled and fully configured. */

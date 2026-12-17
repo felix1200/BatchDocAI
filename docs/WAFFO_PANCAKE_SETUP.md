@@ -9,9 +9,10 @@ BatchDoc AI uses the official `@waffo/pancake-ts` SDK and authenticated hosted c
 3. Copy each product ID (format `PROD_...`) and set its USD price.
 4. Create a TEST API key first. Copy the Merchant ID and private key from the Waffo developer settings.
 5. Add a Raw HTTP webhook pointing to `https://YOUR_DOMAIN/api/webhooks/waffo`.
-6. Subscribe to `order.completed`. The endpoint verifies the `x-waffo-signature` header against Waffo's published webhook keys.
-7. Complete a sandbox payment and confirm the matching account's balance changes exactly once.
-8. Only after the live website, support/contact details, and test flow are ready should the store be submitted for Waffo review. Switch to production credentials after approval.
+6. Subscribe to both `order.completed` and `refund.succeeded`. The endpoint verifies the raw body and `x-waffo-signature` header with Waffo's official SDK.
+7. Checkout sends `orderMerchantExternalId` and order metadata containing the exact BatchDoc product ID and package code. The signed webhook must echo these values for database verification.
+8. Deduplicate on Waffo's documented `eventType + eventId` pair, not the shared entity `id`.
+9. Test successful checkout, duplicate delivery, partial refund, full refund, amount mismatch, and missing amount in Waffo's test environment before switching merchant credentials to production.
 
 ## Server environment variables
 
@@ -30,12 +31,12 @@ The configured price (in cents) must match the product's USD price in Waffo. Cre
 
 - Checkout requires a signed-in BatchDoc AI user. The local payment order is created server-side and its UUID is passed as Waffo's `orderMerchantExternalId`.
 - The browser return page never grants credits.
-- Only a verified `order.completed` webhook calls the server-only `fulfill_pancake_order` database function.
+- Only a verified `order.completed` webhook calls the server-only `fulfill_pancake_order` database function. A verified `refund.succeeded` webhook calls `refund_pancake_order`.
 - The database function locks the order, records the event, credits the user's account, writes one ledger entry, and marks the order paid in one transaction.
-- Duplicate webhook deliveries are idempotent. Repeated notifications cannot grant credits twice.
+- Duplicate webhook deliveries are idempotent using Waffo's `eventType + eventId`. Partial refunds reverse credits proportionally; if credits have already been spent, the account records debt and future purchases repay it first.
 - Webhook payload storage is minimized to payment reconciliation fields.
 - Use Waffo TEST credentials until sandbox checkout and webhook delivery are verified. Never paste private keys into chat or commit them to Git.
 
-## Important product dependency
+## Production environment switch
 
-Payment integration does not enable AI/OCR extraction. Do not sell credits for automated extraction until a real provider, scanned-PDF/OCR strategy, per-page unit economics, data-processing disclosures, and production worker are implemented and tested.
+After approval, replace the TEST merchant credentials with production credentials and configure the live product IDs, prices, and credit quantities. No further payment-code rewrite is intended for this environment switch. Optional webhook public-key overrides are `WAFFO_WEBHOOK_TEST_PUBLIC_KEY` and `WAFFO_WEBHOOK_PROD_PUBLIC_KEY`; the official SDK also includes default platform keys.
