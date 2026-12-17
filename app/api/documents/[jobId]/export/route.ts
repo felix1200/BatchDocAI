@@ -31,9 +31,9 @@ export async function GET(request:Request,{params}:{params:Promise<{jobId:string
     filename:file.original_filename,field:field.field_key,value:valueOf(field),source_page:field.source_page,
     evidence:field.evidence,confidence:field.confidence,review_required:field.review_required
   })));
-  const params=new URL(request.url).searchParams;
-  const format=params.get("format")||"csv";
-  const summary=params.get("view")==="summary";
+  const queryParams=new URL(request.url).searchParams;
+  const format=queryParams.get("format")||"csv";
+  const summary=queryParams.get("view")==="summary";
   const summaryRows=summary ? createSummaryRows((files||[]) as any) : null;
   const headers=summary
     ? [...SUMMARY_COLUMNS]
