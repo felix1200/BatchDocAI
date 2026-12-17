@@ -30,6 +30,6 @@ export async function GET() {
       launchReady,
       processingMode: "request-driven-resumable",
     },
-    note: "Launch readiness requires Supabase, Waffo merchant credentials and all three packages, enabled AI and OCR providers, and public business contact details. Processing is request-driven and resumable."
+    note: "launchReady confirms required environment values are present; it does not prove provider keys, live checkout, OCR, or AI calls have passed end-to-end tests. Complete the production acceptance checklist before serving customers."
   }, { status: configured ? 200 : 503 });
 }
