@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     .select("page_number,status,extracted_text")
     .eq("file_id", file.id).order("page_number", { ascending: true });
   if (pagesError || !pages || pages.length !== file.page_count || pages.some(p => p.status !== "completed" || typeof p.extracted_text !== "string" || p.extracted_text.trim().length === 0)) {
-    return NextResponse.json({ error: "Every page must contain selectable PDF text before field suggestions. A blank or scanned-image page needs OCR, which is not enabled." }, { status: 409 });
+    return NextResponse.json({ error: "Every page must contain selectable PDF text before field suggestions. A blank or scanned-image page needs OCR before field suggestions." }, { status: 409 });
   }
 
   const allText = pages.map(p => p.extracted_text || "").join("\n");

@@ -1,7 +1,24 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Purchase Order Data Extraction", description: "Explore a batch PDF workflow for organizing purchase order numbers, suppliers, dates, currencies, and totals." };
+export const metadata: Metadata = {
+  title: "Purchase Order Data Extraction",
+  description: "Batch extract purchase order numbers, dates, currency, subtotal, tax, and totals from PDF purchase orders.",
+};
 
 export default function Page() {
-  return <main className="dashboard"><div className="eyebrow">Batch PDF extraction · Early access</div><h1>Purchase Order Data Extraction</h1><p className="section-intro">Purchase orders contain operational details that teams often need to re-enter into spreadsheets or internal systems. BatchDoc AI is being developed to organize PO numbers, supplier and buyer names, order dates, delivery dates, currencies, and totals from PDF files.</p><section className="panel"><h2>Keep source evidence visible</h2><p className="muted">The intended extraction output includes source-page references and evidence text for each field. Missing information should remain empty, and uncertain or conflicting values should be flagged for review.</p><a className="button" href="/login">Open early-access workspace</a></section><section className="panel"><h2>Planned purchase order workflow</h2><ol><li>Upload multiple purchase order PDFs.</li><li>Identify key order header fields.</li><li>Review extracted values against the source page.</li><li>Export structured results to CSV or JSON.</li></ol><p className="notice">Important: automated extraction is not enabled yet. The current workspace supports private PDF upload only; uploaded documents are not processed and no credits are charged. Use test or non-confidential files only.</p></section></main>;
+  return <main className="dashboard">
+    <div className="eyebrow">Batch PDF extraction</div>
+    <h1>Purchase Order Data Extraction</h1>
+    <p className="section-intro">Organize purchase order numbers, order dates, delivery dates, currency, subtotal, tax, and total from batches of PDF purchase orders. Review every suggested value against source-page evidence before exporting.</p>
+    <section className="panel">
+      <h2>Keep source evidence visible</h2>
+      <p className="muted">The workflow is designed to leave missing information blank, flag uncertain or conflicting values, and preserve manually corrected fields. This makes it easier to check PO headers before transferring data into procurement or ERP systems.</p>
+      <a className="button" href="/login">Start a purchase order batch</a>
+    </section>
+    <section className="panel">
+      <h2>Purchase order processing steps</h2>
+      <ol><li>Upload multiple purchase order PDFs.</li><li>Extract native text or recognize scanned pages with OCR.</li><li>Suggest PO identifiers, dates, currency, and totals.</li><li>Verify each field against the original document.</li><li>Export detailed or summary spreadsheets.</li></ol>
+      <p className="notice">AI and OCR providers must be configured by the service operator. Extracted data is not automatically synchronized to an ERP or accounting system.</p>
+    </section>
+  </main>;
 }
