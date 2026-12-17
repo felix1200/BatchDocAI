@@ -47,3 +47,5 @@ After approval, replace the TEST merchant credentials with production credential
 If Waffo omits a charged/refunded amount, sends an unsupported currency, or reports an order/product mismatch, the webhook acknowledges the signed event only after recording it in `payment_reconciliation_issues`. No credits are granted or reversed for these events. Inspect unresolved rows (`resolved_at is null`) and reconcile them against Waffo's merchant dashboard before marking them resolved. The issue log stores only allowlisted transaction fields and no buyer email or document content.
 
 - Signature timestamp tolerance is extended to seven days because Waffo retries retain the original signed timestamp. Durable idempotency uses the signed eventType + eventId key, so replayed deliveries cannot double-credit or double-reverse credits.
+
+- Partial refund credit reversals round down to whole credits so a small partial refund cannot remove a disproportionate whole credit; a full refund always reverses the complete package credit quantity.
