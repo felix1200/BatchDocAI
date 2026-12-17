@@ -24,7 +24,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
   const reviewFields=(files||[]).flatMap((file:any)=>(file.document_extractions||[]).map((field:any)=>{
     const raw=field.user_corrected && field.corrected_value!==null ? field.corrected_value : field.field_value;
     return {
-      id:field.id,filename:file.original_filename,fieldKey:field.field_key,
+      id:field.id,filename:file.original_filename,documentType:file.document_type||"unknown",fieldKey:field.field_key,
       value:raw===null || raw===undefined ? "" : typeof raw==="string" ? raw : JSON.stringify(raw),
       sourcePage:field.source_page,evidence:field.evidence,
       confidence:field.confidence===null ? null : Number(field.confidence),
