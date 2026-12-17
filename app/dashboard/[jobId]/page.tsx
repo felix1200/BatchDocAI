@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isExtractionProviderConfigured } from "@/lib/extraction/provider";
+import { isOcrProviderConfigured } from "@/lib/extraction/ocr";
 import AiExtractionPanel from "@/components/AiExtractionPanel";
 import ReviewFields from "@/components/ReviewFields";
 import ExtractTextPanel from "@/components/ExtractTextPanel";
@@ -19,7 +20,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
   if (!job) notFound();
 
   const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text)")
+    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code)")
     .eq("job_id",jobId).eq("user_id",user.id).order("created_at",{ascending:true});
 
   const reviewFields=(files||[]).flatMap((file:any)=>(file.document_extractions||[]).map((field:any)=>{
@@ -34,6 +35,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
   }));
 
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
+  const ocrEnabled = process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
 
   return <main className="dashboard">
     <a className="secondary" href="/dashboard">← Back to batches</a>
@@ -51,7 +53,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       <h2>Uploaded files</h2>
       <BatchFilesList jobId={jobId} files={(files||[]) as any} />
     </section>
-    <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
+    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
     <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
     <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} />
     <section className="panel">
@@ -61,6 +63,6 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
-    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Rule-based field suggestions are free and require manual review. AI extraction is available only when the server provider is explicitly enabled; scanned-page OCR is not enabled.</p>
+    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. AI extraction reserves credits before processing and charges only successfully completed pages. All extracted fields require human review.</p>
   </main>;
 }

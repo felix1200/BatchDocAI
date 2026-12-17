@@ -52,7 +52,7 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
 
   return <section className="panel">
     <h2>AI document extraction</h2>
-    <p className="muted">AI extraction processes one PDF file per request. Credits are reserved before processing, each file can be retried up to three times, and final charges are based only on completed pages. All AI suggestions require manual review. Scanned pages are not supported yet.</p>
+    <p className="muted">AI extraction processes one PDF file per request. Credits are reserved before processing, each file can be retried up to three times, and final charges are based only on completed pages. All AI suggestions require manual review. For scanned pages, run OCR first. Every AI suggestion requires manual review.</p>
     <p className="muted">Maximum reservation for this batch: {totalPages} credits. Your balance is checked before processing starts.</p>
     <div className="actions">
       <button className="button" type="button" disabled={busy} onClick={start}>
