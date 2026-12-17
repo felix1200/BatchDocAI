@@ -70,6 +70,20 @@ test("extracts contract parties, dates, and payment terms", () => {
   assert.match(result.payment_terms.value, /USD 2,400/);
 });
 
+
+test("deduplicates contract party names repeated on signature pages", () => {
+  const result = values("business_contract", [
+    "This Agreement is entered into by Party A: Cedar Grove Design Studio LLC, a fictional Oregon limited liability",
+    "company, and Party B: Northstar Digital Operations Inc., a fictional Washington corporation.",
+    "Party A — Cedar Grove Design Studio LLC",
+    "Party B — Northstar Digital Operations Inc.",
+  ].join("\\n"));
+  assert.equal(result.party_a.value, "Cedar Grove Design Studio LLC");
+  assert.equal(result.party_b.value, "Northstar Digital Operations Inc.");
+  assert.equal(result.party_a.page, 1);
+  assert.equal(result.party_b.page, 1);
+});
+
 test("leaves conflicting totals blank for manual review", () => {
   const result = values("commercial_invoice", [
     "Subtotal: 500.00",
