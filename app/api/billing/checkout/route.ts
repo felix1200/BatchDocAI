@@ -59,6 +59,7 @@ export async function POST(request: Request) {
       buyerIdentity: user.id,
       buyerEmail: user.email ?? undefined,
       orderMerchantExternalId: order.id,
+      successUrl: new URL("/billing/success", process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).toString(),
     });
 
     const checkoutUrl = new URL(session.checkoutUrl);

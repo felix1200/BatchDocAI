@@ -15,7 +15,7 @@ Last updated: 2026-12-16
 - SEO pages for commercial invoices, business contracts, and purchase orders; sitemap, robots, metadata, and GitHub Actions typecheck/build workflow.
 - Built-in Node unit tests cover invoice, purchase-order, and contract field rules, ambiguous totals, page evidence, unknown document types, batch rule-readiness checks, XLSX structure, CSV safety, and billing catalog configuration.
 - Batch selectable-text extraction, rule-based field suggestions, evidence-backed review/edit, filters, and detailed/summary CSV, JSON, and XLSX exports.
-- Extraction provider interface and strict Zod output schema. No external AI API is called.
+- Extraction provider interface plus a configurable OpenAI-compatible Chat Completions adapter. The adapter remains disabled by default, validates document type/field allowlists and source-page evidence, and forces human review. No live external AI API has been configured or called.
 - Waffo Pancake authenticated checkout route using the official `@waffo/pancake-ts` SDK. Checkout creates a server-side local payment order and passes its UUID as `orderMerchantExternalId`.
 - Waffo Pancake raw webhook endpoint verifies `x-waffo-signature` and accepts `order.completed` events only.
 - Server-only Supabase admin client and atomic `fulfill_pancake_order` RPC. A verified payment notification records the event, adds credits, writes a ledger entry, and marks the order paid in one database transaction. Duplicate webhook deliveries are idempotent.
@@ -34,7 +34,7 @@ Last updated: 2026-12-16
 
 ## Explicitly not enabled / remaining setup
 
-- No AI/OCR provider has been configured or called. Scanned-image OCR and AI field extraction remain disabled.
+- No AI provider credentials have been configured or live model calls tested. A text-only OpenAI-compatible adapter is implemented but remains disabled by default and is not yet exposed as a paid customer workflow. Scanned-image OCR remains disabled.
 - The current free rule-based field suggestions require selectable PDF text and manual review. They are not AI extraction and do not charge credits.
 - The Waffo Pancake integration code and database fulfillment function are in place, but merchant credentials, product IDs/prices, webhook registration, and sandbox payment tests still need configuration. No real payment has been processed by this application yet.
 - No credit package is shown until its Waffo product ID, price in cents, and credit quantity are configured as server environment variables.
