@@ -9,6 +9,7 @@ import ExtractTextPanel from "@/components/ExtractTextPanel";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 import BatchFilesList from "@/components/BatchFilesList";
 import DeleteBatchButton from "@/components/DeleteBatchButton";
+import { getFreePagesRemaining } from "@/lib/free-page-quota";
 
 type DashboardField = {
   id: string;
@@ -80,7 +81,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     .select("amount,event_type").eq("user_id", user.id)
     .in("event_type", ["free_trial_reservation", "free_trial_refund"]);
   const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
-  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);
+  const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
   const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
@@ -96,7 +97,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <div className="cards">
         <div><span className="muted">Status</span><h3>{job.status}</h3></div>
         <div><span className="muted">Files / pages</span><h3>{job.total_files} / {job.total_pages}</h3></div>
-        <div><span className="muted">Estimated credits</span><h3>{job.estimated_credits}</h3></div>
+        <div><span className="muted">Estimated paid credits</span><h3>{Math.max(0, job.estimated_credits - (job.status === "uploaded" ? freePagesRemaining : job.free_pages_reserved || 0))}</h3></div>
       </div>
     </section>
     <section className="panel">
