@@ -73,7 +73,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A valid starting page or page list is required." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  let admin: ReturnType<typeof createAdminClient>;
+  try {
+    admin = createAdminClient();
+  } catch {
+    return NextResponse.json({ error: "Server-side document storage is not configured. Please contact support." }, { status: 503 });
+  }
   const { data: pdfBlob, error: downloadError } = await admin.storage.from("private-documents").download(file.storage_path);
   if (downloadError || !pdfBlob) {
     await markPagesFailed(admin, file.id, pageNumbers);

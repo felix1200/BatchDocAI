@@ -1,121 +1,114 @@
-# Implementation status
+# BatchDoc AI implementation and acceptance status
 
 Last updated: 2026-12-17
 
-## Implemented in main
+## Current application
 
-- Next.js 15 App Router, TypeScript, pinned direct dependency versions.
-- Supabase SSR auth with email magic-link sign-in and callback.
-- User dashboard, credit balance display, batch list, and batch detail page.
-- PDF client-side preflight and page-count estimate using pdf-lib.
-- Per-file document type selection during upload (Invoice, Contract, Purchase Order, or Unknown); filename-based detection is only the default and can be overridden.
-- Per-file document type correction on the batch details page; owners can change the type while the file is still uploaded and before rule suggestions exist.
-- Signed direct-to-Supabase Storage upload flow with server-side PDF validation.
-- File limits: 20 per batch, 30 MB per file, 100 estimated pages per file, 500 estimated pages per batch.
-- SEO pages for commercial invoices, business contracts, and purchase orders; sitemap, robots, metadata, and GitHub Actions typecheck/build workflow.
-- Built-in Node unit tests cover invoice, purchase-order, and contract field rules, ambiguous totals, page evidence, unknown document types, batch rule-readiness checks, XLSX structure, CSV safety, and billing catalog configuration.
-- Batch selectable-text extraction, rule-based field suggestions, evidence-backed review/edit, filters, and detailed/summary CSV, JSON, and XLSX exports.
-- Separate AI page lifecycle columns (`ai_status`, attempts, error and timestamps) from free selectable-text extraction state. Credit reservation now requires all pages to have non-empty selectable text and queues only the AI lifecycle; settlement verifies that charged credits exactly match completed AI pages and refunds the remainder.
-- Extraction provider interface plus a configurable OpenAI-compatible Chat Completions adapter. The adapter remains disabled by default, validates document type/field allowlists and source-page evidence, and forces human review. No live external AI API has been configured or called.
-- Waffo Pancake authenticated checkout route using the official `@waffo/pancake-ts` SDK. Checkout creates a server-side local payment order and passes its UUID as `orderMerchantExternalId`.
-- Waffo Pancake raw webhook endpoint verifies `x-waffo-signature` and accepts `order.completed` events only.
-- Server-only Supabase admin client and atomic `fulfill_pancake_order` RPC. A verified payment notification records the event, adds credits, writes a ledger entry, and marks the order paid in one database transaction. Duplicate webhook deliveries are idempotent.
-- Pricing page, credit purchase UI, payment-return explanation, payment history, and dashboard links to pricing and payment history.
+BatchDoc AI is a Next.js 15 / TypeScript application using Supabase Auth, Postgres, and private Supabase Storage.
 
-## Live Supabase project
+Implemented application workflows:
 
-- Project ref: `pygtnjgatzowvcbziihz`
-- URL: `https://pygtnjgatzowvcbziihz.supabase.co`
-- Region: `us-west-1`
-- Private bucket: `private-documents`
-- RLS enabled on application tables; storage policies scope file paths to the authenticated user's UUID.
-- New account credit balance: 0.
-- Reservation, settlement, and Pancake credit-fulfillment RPCs are restricted to the server role.
-- AI extraction state migration applied: `20261217080358_separate_ai_page_processing_state`.
-- A consolidated bootstrap snapshot exists at `supabase/schema.sql`; it is reconstructed from the live catalog and has not yet been validated on a disposable fresh project.
+- Email magic-link authentication, user dashboard, batch list, and batch detail pages.
+- Batch upload of up to 20 PDF files; 30 MB per file, 100 pages per file, and 500 pages per batch.
+- Direct signed uploads to the private `private-documents` bucket.
+- Server-side finalization verifies the uploaded object, actual byte size, PDF readability, encryption state, and actual page count before creating file/page records.
+- Per-file document-type selection and correction for commercial invoices, business contracts, purchase orders, or unknown documents.
+- Selectable-text extraction in bounded requests, with OCR text preserved when already present.
+- Rule-based field suggestions with source page/evidence, manual review, correction, and filters.
+- Detailed and summary CSV, JSON, and XLSX exports.
+- Batch deletion for the owner, including private storage cleanup and cascading database records.
+- Optional OpenAI-compatible AI field extraction and optional Mistral OCR for image-only/scanned pages. Both are disabled until their server-side configuration is complete.
+- AI processing is request-driven and resumable; it is not a continuously running background worker. AI suggestions are always marked for human review.
 
-## Explicitly not enabled / remaining setup
+## Production smoke test
 
-- No AI provider credentials have been configured or live model calls tested. A text-only OpenAI-compatible adapter is implemented but remains disabled by default and is not yet exposed as a paid customer workflow. Scanned-image OCR remains disabled.
-- Paid AI reservation/settlement now uses independent `ai_status` fields and does not overwrite free PDF text extraction status. A durable worker/queue and customer-facing paid processing endpoint are still not implemented.
-- The current free rule-based field suggestions require selectable PDF text and manual review. They are not AI extraction and do not charge credits.
-- The Waffo Pancake integration code and database fulfillment function are in place, but merchant credentials, product IDs/prices, webhook registration, and sandbox payment tests still need configuration. No real payment has been processed by this application yet.
-- No credit package is shown until its Waffo product ID, price in cents, and credit quantity are configured as server environment variables.
-- No production Vercel environment variables or custom domain have been confirmed.
-- XLSX still needs a real Excel/LibreOffice file-open test.
+A non-destructive browser smoke test was run against `https://batchdoc-ai.vercel.app/` on 2026-12-17.
 
-## Safety and correctness notes
+| Route | Result |
+|---|---|
+| `/` | HTTP 200; rendered |
+| `/pricing` | HTTP 200; rendered |
+| `/privacy` | HTTP 200; rendered |
+| `/terms` | HTTP 200; rendered |
+| `/refunds` | HTTP 200; rendered |
+| `/contact` | HTTP 200; rendered |
+| `/login` | HTTP 200; rendered |
+| `/signup` | HTTP 200; rendered |
+| `GET /api/health` | HTTP 200 at test time; configuration checks showed core server secret, AI, OCR, and legal contact were not configured |
+| `GET /api/documents/upload` | HTTP 405, expected because upload requires POST |
 
-- Browser-reported PDF page counts are estimates; server finalization independently verifies actual page counts before recording files.
-- Uploading files and free text extraction do not reserve or deduct credits.
-- Do not enable paid AI/OCR credits until a provider, pricing and per-page unit economics, data-processing disclosures, verified worker, and operational tests are complete.
-- Keep all Waffo private keys and Supabase secret keys server-only. Never expose them in browser code or `NEXT_PUBLIC_*` variables.
-- Keep BatchDoc AI infrastructure separate from Rainbow Breath / OurStory AI.
+This smoke test did not authenticate, upload a file, create records, call AI/OCR providers, or change production data. Public-page rendering is verified; the authenticated document lifecycle still requires end-to-end acceptance with test PDFs.
 
+The health endpoint now distinguishes core processing readiness from full launch readiness:
+- `coreReady`: public Supabase configuration and server-only `SUPABASE_SECRET_KEY` are present.
+- `aiExtractionReady`: core readiness plus enabled AI provider credentials.
+- `ocrReady`: core readiness plus enabled OCR provider credentials.
+- `launchReady`: includes core readiness, billing package configuration, AI/OCR configuration, and legal contact information.
 
-## AI page state migration
+These flags check environment presence only. They do not prove that a live third-party API call succeeds.
 
-The live database migration `20261217080358_separate_ai_page_processing_state` was applied and verified. `document_pages.status` remains dedicated to selectable-text extraction. `document_pages.ai_status` tracks the separate AI lifecycle (`pending`, `queued`, `processing`, `completed`, `failed`) with attempt count, error code, and timestamps. Credit reservation requires every page to have non-empty selectable text; settlement enforces one credit per completed page and refunds all uncompleted reserved pages. This does not enable paid processing: the worker and customer-facing endpoint remain disabled.
+## Required server configuration for document processing
 
+Configure in the Vercel production environment; never commit secret values.
 
-## AI file processing workflow
+### Supabase server access
 
-- Added authenticated `POST /api/documents/ai-process` for server-only AI processing. It reserves credits through the atomic RPC only after all pages contain selectable text, then claims and processes one PDF file per request.
-- Provider output is validated against the file's page text and document type before it is persisted. Existing user-corrected fields are preserved; all new AI suggestions remain review-required.
-- Each file has up to three attempts. A stale processing lease older than ten minutes is recovered on the next invocation. Once all files are terminal, the job settles atomically: one credit per completed page and the remainder refunded.
-- Added an AI processing panel that appears only when `DOCUMENT_AI_ENABLED=true` and provider credentials are configured. It processes sequential requests and can resume a partially processed batch.
-- This is resumable request-driven processing, not an always-on background worker. Long batches may require the user to press Continue. Provider credentials, pricing, OCR, payment product configuration, and live end-to-end tests remain prerequisites before enabling production charging.
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY` — server-only Supabase secret key. Required by text extraction, OCR, AI processing, and other privileged server operations.
 
-- Added a file-level AI processing lease timestamp to recover interrupted serverless invocations without using a nonexistent `updated_at` column. Expired leases are retried only while the attempt budget remains; exhausted files are marked failed.
+The live Supabase project ref is `pygtnjgatzowvcbziihz` (region `us-west-1`). The `private-documents` bucket is private and its storage policies scope user operations to the authenticated user's UUID.
 
+### Optional AI field extraction
 
-## Waffo payment security closure
+- `DOCUMENT_AI_ENABLED=true`
+- `DOCUMENT_AI_BASE_URL`
+- `DOCUMENT_AI_MODEL`
+- `DOCUMENT_AI_API_KEY`
 
-# Implementation status
+The provider must support OpenAI-compatible Chat Completions JSON mode. Use an approved provider/model for confidential business documents. AI calls have not yet been live-tested with production credentials.
 
-Last updated: 2026-12-17
+### Optional scanned PDF OCR
 
-## Implemented in main
+- `DOCUMENT_OCR_ENABLED=true`
+- `DOCUMENT_OCR_API_KEY`
+- `DOCUMENT_OCR_BASE_URL=https://api.mistral.ai/v1/ocr`
+- `DOCUMENT_OCR_MODEL=mistral-ocr-latest`
 
-- Waffo Pancake webhook verifies the signed raw body and processes one-time order completion and successful refund events.
-- Payment fulfillment checks the provider-reported charged amount and currency against the locally stored package amount before crediting.
-- Refund handling is idempotent, supports cumulative partial refunds, reverses credits proportionally, and records a credit debt when refunded credits have already been spent. Future purchases repay debt before adding spendable balance.
-- Payment orders retain the actual charged amount, cumulative refunded amount, and reversed-credit total.
-- Webhook event payloads are reduced to an allowlisted audit shape; no raw buyer details are persisted.
+OCR processes up to 10 missing-text pages per request and is resumable. It does not deduct BatchDoc credits, but the OCR provider may charge the operator. Live OCR calls have not yet been tested with production credentials.
 
-## Live Supabase project
+### Public legal/contact information
 
-- Project ref: pygtnjgatzowvcbziihz
-- RLS enabled on application tables; payment webhook events remain server-only.
-- Payment fulfillment and refund RPCs are executable only by service_role.
+- `LEGAL_ENTITY_NAME`
+- `BUSINESS_ADDRESS`
+- `SUPPORT_EMAIL`
 
-## Remaining payment validation
+These values populate public legal/contact pages and should be real before accepting customer documents.
 
-- Waffo merchant credentials, product IDs/prices, webhook registration, and sandbox tests still need to be configured and verified.
-- The current package checkout has no coupon support. Payment fulfillment intentionally rejects a charged amount that differs from the configured package price.
-- A Waffo refund event must include the actual refunded amount, original charged amount, and USD currency. If the provider omits these fields, the webhook fails closed and requires manual reconciliation rather than guessing.
-- No real payment has been processed by this application yet.
+## Test coverage and known validation gaps
 
+Automated tests cover document field rules, evidence checks, unknown document types, CSV safety, XLSX structure, and configuration helpers. CI also runs TypeScript checking and a production build.
 
-## Additional Waffo integrity checks
+Still requiring end-to-end validation:
 
-- Checkout stores the exact Waffo product ID in the local payment order and includes the product ID/code in merchant-controlled order metadata. The signed `order.completed` webhook must echo both values, and the database compares them to the pending order before granting credits.
-- The legacy four-argument fulfillment RPC and the intermediate amount-only overload have been removed; only the current service-role-only RPC is executable.
-- Webhook amount parsing accepts only exact USD display values with at most two decimal places. Missing provider-reported charged/refunded amounts fail closed.
+1. Authenticated upload and server-side finalization with real PDFs.
+2. Selectable-text extraction and rule suggestions on a text PDF.
+3. OCR on an image-only PDF with a configured Mistral key.
+4. AI extraction with a configured provider key, including evidence validation and preservation of user corrections.
+5. Manual field edits followed by CSV, JSON, and XLSX export; open the XLSX in Excel or LibreOffice.
+6. Batch deletion and confirmation that the private storage objects and database rows are removed.
+7. Retry and resume behavior after an interrupted processing request.
 
+Synthetic test PDFs should be used; do not upload real customer documents during QA.
 
-## Scanned PDF OCR and production readiness
+## Database and security notes
 
-- Added Mistral OCR REST adapter and an authenticated endpoint that processes up to 10 missing pages per request.
-- OCR splits source PDFs into temporary page subsets, preserves original page numbering, saves Markdown text to private Supabase rows, and tracks attempts/errors per page.
-- Added a per-file OCR lease to prevent concurrent OCR calls and allow stale-lease recovery.
-- Selectable-text extraction now preserves existing OCR text and uses a server-side admin client only after verifying the authenticated user owns the batch/file.
-- AI extraction validates every file type before reserving credits, claims page state individually, does not retry known non-retryable state errors forever, fills missing allowed fields with null, and reports the actual reserved-credit refund amount after settlement.
-- Added customer deletion of completed/failed/uploaded batches, including removal of private PDFs and cascading extracted text/review records.
-- Added Privacy, Terms, Refund Policy, and Contact pages. Configure `LEGAL_ENTITY_NAME`, `BUSINESS_ADDRESS`, and `SUPPORT_EMAIL` before production.
-- Health endpoint now reports a launch-readiness boolean based on Supabase, Waffo products, AI/OCR providers, and legal contact details.
-- Waffo webhook deduplication now uses the provider-documented `eventType + eventId` key rather than hashing the raw body.
+- Application tables have RLS enabled.
+- Private storage policies limit authenticated users to their own UUID-prefixed paths.
+- Server-only privileged RPCs are not executable by anon/authenticated roles.
+- The consolidated `supabase/schema.sql` is a bootstrap snapshot reconstructed from the live catalog; it has not yet been validated on a disposable fresh Supabase project.
+- Never expose `SUPABASE_SECRET_KEY`, AI keys, OCR keys, or payment secrets through `NEXT_PUBLIC_*` variables.
 
-- Processing-failure credit refunds now pay down outstanding payment-refund debt before restoring spendable balance. Waffo refund notifications must match the original provider order ID as well as the actual charged amount/currency.
+## Scope note
 
-- Added covering indexes for document ownership, processing-event lookup, payment history, and reconciliation issue lookup.
+Billing and Waffo Pancake are intentionally tracked separately from this document-processing acceptance checklist. A successful public-page smoke test is not evidence that document processing is ready for customers.

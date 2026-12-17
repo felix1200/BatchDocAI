@@ -16,7 +16,7 @@ type FileInput = {
   page_count: number;
   document_pages: PageInput[];
 };
-type Props = { jobId: string; files: FileInput[]; ocrEnabled: boolean };
+type Props = { jobId: string; files: FileInput[]; ocrEnabled: boolean; storageReady: boolean };
 
 function chunks<T>(items: T[], size: number) {
   const result: T[][] = [];
@@ -24,7 +24,7 @@ function chunks<T>(items: T[], size: number) {
   return result;
 }
 
-export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
+export default function ExtractTextPanel({ jobId, files, ocrEnabled, storageReady }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -42,7 +42,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
   }, { completed: 0, failed: 0, pending: 0, emptyText: 0, ocrBlocked: 0 }), [files]);
 
   async function processText(mode: "pending" | "failed") {
-    if (busy) return;
+    if (busy || !storageReady) return;
     const work = files.map(file => ({
       file,
       pages: (file.document_pages || [])
@@ -93,7 +93,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
   }
 
   async function runOcr() {
-    if (busy || !ocrEnabled) return;
+    if (busy || !ocrEnabled || !storageReady) return;
     setBusy(true);
     setError("");
     setFailedItems([]);
@@ -157,17 +157,18 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
       <div><span className="muted">Pages needing OCR</span><h3>{counts.emptyText}</h3></div>
     </div>
     <div className="actions">
-      <button className="button" type="button" disabled={busy || counts.pending + counts.failed === 0} onClick={() => processText("pending")}>
+      <button className="button" type="button" disabled={busy || !storageReady || counts.pending + counts.failed === 0} onClick={() => processText("pending")}>
         {busy ? "Processing…" : "Extract selectable text"}
       </button>
-      <button className="secondary" type="button" disabled={busy || counts.failed === 0} onClick={() => processText("failed")}>
+      <button className="secondary" type="button" disabled={busy || !storageReady || counts.failed === 0} onClick={() => processText("failed")}>
         Retry failed text pages
       </button>
-      {ocrEnabled && <button className="secondary" type="button" disabled={busy || counts.emptyText <= counts.ocrBlocked} onClick={runOcr}>
+      {ocrEnabled && <button className="secondary" type="button" disabled={busy || !storageReady || counts.emptyText <= counts.ocrBlocked} onClick={runOcr}>
         {busy ? "Processing…" : "Run OCR on scanned pages"}
       </button>}
     </div>
-    {!ocrEnabled && counts.emptyText > 0 && <p className="notice">OCR is not configured. Add the server-side OCR environment variables to enable scanned-PDF recognition.</p>}
+    {!storageReady && <p className="notice">Server-side document storage is not configured. Add the server-only SUPABASE_SECRET_KEY environment variable before extracting PDF text, running OCR, or AI processing.</p>}
+    {storageReady && !ocrEnabled && counts.emptyText > 0 && <p className="notice">OCR is not configured. Add the server-side OCR environment variables to enable scanned-PDF recognition.</p>}
     {counts.ocrBlocked > 0 && <p className="notice">{counts.ocrBlocked} page(s) have reached the automatic OCR retry limit and need manual review.</p>}
     {progress && <p className="notice" role="status">{progress}</p>}
     {error && <p className="notice" role="alert">{error}</p>}

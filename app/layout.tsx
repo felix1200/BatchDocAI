@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -24,23 +25,23 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <header className="site-header">
-          <a className="brand" href="/">BatchDoc<span>AI</span></a>
+          <Link className="brand" href="/">BatchDoc<span>AI</span></Link>
           <nav>
-            <a href="/#how-it-works">How it works</a>
-            <a href="/#documents">Documents</a>
-            <a href="/pricing">Pricing</a>
-            <a href="/contact">Support</a>
-            <a className="nav-cta" href="/login">Sign in</a>
+            <Link href="/#how-it-works">How it works</Link>
+            <Link href="/#documents">Documents</Link>
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/contact">Support</Link>
+            <Link className="nav-cta" href="/login">Sign in</Link>
           </nav>
         </header>
         {children}
         <footer className="site-footer">
           <div>© {new Date().getFullYear()} BatchDoc AI. Review every extracted field before relying on it.</div>
           <nav aria-label="Legal and support links">
-            <a href="/privacy">Privacy</a>
-            <a href="/terms">Terms</a>
-            <a href="/refunds">Refund policy</a>
-            <a href="/contact">Contact</a>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/refunds">Refund policy</Link>
+            <Link href="/contact">Contact</Link>
           </nav>
         </footer>
       </body>
