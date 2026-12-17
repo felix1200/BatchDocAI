@@ -76,8 +76,9 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     };
   }));
 
-  const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
-  const ocrEnabled = process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
+  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
+  const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
+  const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
 
   return <main className="dashboard">
     <Link className="secondary" href="/dashboard">← Back to batches</Link>
@@ -96,7 +97,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <h2>Uploaded files</h2>
       <BatchFilesList jobId={jobId} files={typedFiles} />
     </section>
-    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} files={typedFiles.map(file => ({
+    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} storageReady={storageReady} files={typedFiles.map(file => ({
       id: file.id,
       original_filename: file.original_filename,
       page_count: file.page_count,
