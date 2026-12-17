@@ -9,6 +9,7 @@ import ExtractTextPanel from "@/components/ExtractTextPanel";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 import BatchFilesList from "@/components/BatchFilesList";
 import DeleteBatchButton from "@/components/DeleteBatchButton";
+import { getFreePagesRemaining } from "@/lib/free-page-quota";
 
 type DashboardField = {
   id: string;
@@ -49,7 +50,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!user) redirect("/login");
 
   const { data: job } = await supabase.from("document_jobs")
-    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,created_at")
+    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,free_pages_reserved,free_pages_charged,created_at")
     .eq("id", jobId).eq("user_id", user.id).maybeSingle();
   if (!job) notFound();
 
@@ -76,6 +77,18 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     };
   }));
 
+  const { data: freeLedger } = await supabase.from("credit_ledger")
+    .select("amount,event_type").eq("user_id", user.id)
+    .in("event_type", ["free_trial_reservation", "free_trial_refund"]);
+  const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
+  const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
+
+  const estimatedPaidCredits = job.status === "uploaded"
+    ? Math.max(0, job.estimated_credits - freePagesRemaining)
+    : ["queued", "processing"].includes(job.status)
+      ? job.reserved_credits
+      : job.charged_credits;
+
   const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
   const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
@@ -90,7 +103,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <div className="cards">
         <div><span className="muted">Status</span><h3>{job.status}</h3></div>
         <div><span className="muted">Files / pages</span><h3>{job.total_files} / {job.total_pages}</h3></div>
-        <div><span className="muted">Estimated credits</span><h3>{job.estimated_credits}</h3></div>
+        <div><span className="muted">Paid credits</span><h3>{estimatedPaidCredits}</h3></div>
       </div>
     </section>
     <section className="panel">
@@ -110,7 +123,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       page_count: file.page_count,
       document_pages: file.document_pages || [],
     }))} />
-    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} />
+    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} />
     <section className="panel">
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <h2>Extracted fields</h2>
@@ -124,6 +137,6 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields} />
     </section>
-    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. AI extraction reserves credits before processing and charges only successfully completed pages. All extracted fields require human review.</p>
+    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. The first 2 successfully AI-processed pages per account are free. After that, each successfully completed page costs 1 credit; failed pages are not charged. All extracted fields require human review.</p>
   </main>;
 }

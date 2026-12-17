@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   }
 
   const { data: job, error: jobReadError } = await admin.from("document_jobs")
-    .select("id,user_id,status,total_files,total_pages,reserved_credits")
+    .select("id,user_id,status,total_files,total_pages,reserved_credits,free_pages_reserved")
     .eq("id", body.jobId).eq("user_id", user.id).maybeSingle();
   if (jobReadError || !job) return NextResponse.json({ error: "Batch not found." }, { status: 404 });
 
@@ -54,6 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Set a supported document type for every file before starting AI extraction." }, { status: 422 });
   }
 
+  let freePagesReserved = job.free_pages_reserved || 0;
   if (job.status === "uploaded") {
     const { error: reserveError } = await admin.rpc("reserve_document_job_credits", {
       p_job_id: job.id,
@@ -64,11 +65,14 @@ export async function POST(request: Request) {
       const status = message.includes("insufficient_credits") ? 402
         : message.includes("text_extraction_incomplete") ? 409 : 400;
       return NextResponse.json({
-        error: status === 402 ? "Not enough credits. Add credits before starting AI extraction."
+        error: status === 402 ? "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages."
           : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
           : "This batch cannot be started for AI extraction.",
       }, { status });
     }
+    const { data: reservedJob } = await admin.from("document_jobs")
+      .select("free_pages_reserved").eq("id", job.id).maybeSingle();
+    freePagesReserved = reservedJob?.free_pages_reserved || 0;
   } else if (!["queued", "processing"].includes(job.status)) {
     return NextResponse.json({ status: job.status, done: true });
   }
@@ -255,14 +259,18 @@ export async function POST(request: Request) {
   }
 
   const { data: settledJob } = await admin.from("document_jobs")
-    .select("reserved_credits").eq("id", job.id).maybeSingle();
+    .select("reserved_credits,free_pages_reserved,free_pages_charged,charged_credits,refunded_credits")
+    .eq("id", job.id).maybeSingle();
   const reservedCredits = settledJob?.reserved_credits ?? job.reserved_credits;
+  const freePages = settledJob?.free_pages_charged ?? Math.min(freePagesReserved, completed);
+  const chargedCredits = settledJob?.charged_credits ?? Math.max(0, completed - freePages);
   return NextResponse.json({
     status: finalStatus,
     done: true,
     completedPages: completed,
     failedPages: failed,
-    chargedCredits: completed,
-    refundedCredits: Math.max(0, reservedCredits - completed),
+    freePages,
+    chargedCredits,
+    refundedCredits: settledJob?.refunded_credits ?? Math.max(0, reservedCredits - chargedCredits),
   });
 }

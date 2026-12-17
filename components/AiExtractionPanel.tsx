@@ -2,10 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { estimateFreeAndPaidPages } from "@/lib/free-page-quota";
 
-type Props = { jobId: string; totalPages: number; enabled: boolean; jobStatus: string };
+type Props = {
+  jobId: string;
+  totalPages: number;
+  enabled: boolean;
+  jobStatus: string;
+  freePagesRemaining: number;
+  freePagesReserved: number;
+};
 
-export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatus }: Props) {
+export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatus, freePagesRemaining, freePagesReserved }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -14,6 +22,11 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
 
   if (!enabled) return null;
   if (!["uploaded", "queued", "processing"].includes(jobStatus)) return null;
+
+  const { freePages: freePagesForBatch, paidPages: estimatedPaidPages } = estimateFreeAndPaidPages(
+    totalPages,
+    jobStatus === "uploaded" ? freePagesRemaining : freePagesReserved,
+  );
 
   async function start() {
     if (busy) return;
@@ -33,7 +46,7 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "AI extraction failed.");
         if (result.done) {
-          setMessage(`Finished: ${result.completedPages} pages completed, ${result.failedPages} failed, ${result.chargedCredits} credits charged, ${result.refundedCredits} refunded.`);
+          setMessage(`Finished: ${result.completedPages} pages completed, ${result.failedPages} failed, ${result.freePages ?? 0} free pages used, ${result.chargedCredits} credits charged, ${result.refundedCredits} credits refunded.`);
           setProgress("");
           router.refresh();
           return;
@@ -52,8 +65,8 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
 
   return <section className="panel">
     <h2>AI document extraction</h2>
-    <p className="muted">AI extraction processes one PDF file per request. Credits are reserved before processing, each file can be retried up to three times, and final charges are based only on completed pages. All AI suggestions require manual review. For scanned pages, run OCR first. Every AI suggestion requires manual review.</p>
-    <p className="muted">Maximum reservation for this batch: {totalPages} credits. Your balance is checked before processing starts.</p>
+    <p className="muted">Your first 2 successfully AI-processed pages per account are free. After that, each successful page costs 1 credit. Failed pages are not charged, and unused reservations are returned. All AI suggestions require manual review. For scanned pages, run OCR first.</p>
+    <p className="muted">This batch: up to {freePagesForBatch} free pages and {estimatedPaidPages} paid pages ({estimatedPaidPages} credits) based on your current allowance. The server confirms the exact allowance when processing starts.</p>
     <div className="actions">
       <button className="button" type="button" disabled={busy} onClick={start}>
         {busy ? "Processing…" : jobStatus === "uploaded" ? "Start AI extraction" : "Continue AI extraction"}
