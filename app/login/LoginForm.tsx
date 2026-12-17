@@ -24,7 +24,7 @@ export default function LoginForm() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
       setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
     } catch {
