@@ -49,7 +49,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!user) redirect("/login");
 
   const { data: job } = await supabase.from("document_jobs")
-    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,created_at")
+    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,free_pages_reserved,free_pages_charged,created_at")
     .eq("id", jobId).eq("user_id", user.id).maybeSingle();
   if (!job) notFound();
 
@@ -76,7 +76,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     };
   }));
 
-  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
+  const { data: freeLedger } = await supabase.from("credit_ledger")\n    .select("amount,event_type").eq("user_id", user.id)\n    .in("event_type", ["free_trial_reservation", "free_trial_refund"]);\n  const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));\n  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);\n\n  const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
   const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
 
@@ -124,6 +124,6 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields} />
     </section>
-    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. AI extraction reserves credits before processing and charges only successfully completed pages. All extracted fields require human review.</p>
+    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. The first 2 successfully AI-processed pages per account are free. After that, each successfully completed page costs 1 credit; failed pages are not charged. All extracted fields require human review.</p>
   </main>;
 }
