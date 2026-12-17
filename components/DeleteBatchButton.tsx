@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function DeleteBatchButton({ jobId }: { jobId: string }) {
+export default function DeleteBatchButton({ jobId, enabled = true }: { jobId: string; enabled?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function removeBatch() {
-    if (busy || !window.confirm("Permanently delete this batch, its PDFs, extracted text, and review results? This cannot be undone.")) return;
+    if (busy || !enabled || !window.confirm("Permanently delete this batch, its PDFs, extracted text, and review results? This cannot be undone.")) return;
     setBusy(true);
     setError("");
     try {
@@ -26,9 +26,10 @@ export default function DeleteBatchButton({ jobId }: { jobId: string }) {
   }
 
   return <div>
-    <button className="secondary" type="button" disabled={busy} onClick={removeBatch}>
+    <button className="secondary" type="button" disabled={busy || !enabled} onClick={removeBatch}>
       {busy ? "Deleting…" : "Delete batch and files"}
     </button>
+    {!enabled && <p className="notice">Server-side storage is not configured. Batch deletion is temporarily unavailable.</p>}
     {error && <p className="notice" role="alert">{error}</p>}
   </div>;
 }
