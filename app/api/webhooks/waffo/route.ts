@@ -77,7 +77,10 @@ export async function POST(request: Request) {
 
   let event: PancakeEvent;
   try {
-    event = verifyWebhook(rawBody, signature) as unknown as PancakeEvent;
+    event = verifyWebhook(rawBody, signature, {
+      // Waffo retries retain the original timestamp; eventType + eventId provides replay idempotency.
+      toleranceMs: 7 * 24 * 60 * 60 * 1000,
+    }) as unknown as PancakeEvent;
   } catch {
     return NextResponse.json({ error: "Invalid Waffo webhook signature or payload." }, { status: 401 });
   }
