@@ -54,6 +54,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Set a supported document type for every file before starting AI extraction." }, { status: 422 });
   }
 
+  let freePagesReserved = job.free_pages_reserved || 0;
   if (job.status === "uploaded") {
     const { error: reserveError } = await admin.rpc("reserve_document_job_credits", {
       p_job_id: job.id,
@@ -69,6 +70,9 @@ export async function POST(request: Request) {
           : "This batch cannot be started for AI extraction.",
       }, { status });
     }
+    const { data: reservedJob } = await admin.from("document_jobs")
+      .select("free_pages_reserved").eq("id", job.id).maybeSingle();
+    freePagesReserved = reservedJob?.free_pages_reserved || 0;
   } else if (!["queued", "processing"].includes(job.status)) {
     return NextResponse.json({ status: job.status, done: true });
   }
@@ -255,14 +259,18 @@ export async function POST(request: Request) {
   }
 
   const { data: settledJob } = await admin.from("document_jobs")
-    .select("reserved_credits").eq("id", job.id).maybeSingle();
+    .select("reserved_credits,free_pages_reserved,free_pages_charged,charged_credits,refunded_credits")
+    .eq("id", job.id).maybeSingle();
   const reservedCredits = settledJob?.reserved_credits ?? job.reserved_credits;
+  const freePages = settledJob?.free_pages_charged ?? Math.min(freePagesReserved, completed);
+  const chargedCredits = settledJob?.charged_credits ?? Math.max(0, completed - freePages);
   return NextResponse.json({
     status: finalStatus,
     done: true,
     completedPages: completed,
     failedPages: failed,
-    chargedCredits: completed,
-    refundedCredits: Math.max(0, reservedCredits - completed),
+    freePages,
+    chargedCredits,
+    refundedCredits: settledJob?.refunded_credits ?? Math.max(0, reservedCredits - chargedCredits),
   });
 }
