@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 const PAGES_PER_REQUEST = 10;
 
-type Input = { jobId?: string; fileId?: string; startPage?: number };
+type Input = { jobId?: string; fileId?: string; startPage?: number; pageNumbers?: number[] };
 
 function extractText(items: Array<{ str?: string; hasEOL?: boolean; transform?: number[] }>) {
   let output = "";
@@ -29,6 +29,16 @@ function extractText(items: Array<{ str?: string; hasEOL?: boolean; transform?: 
   return output.replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+async function markPagesFailed(supabase: Awaited<ReturnType<typeof createClient>>, fileId: string, pageNumbers: number[]) {
+  for (const pageNumber of pageNumbers) {
+    await supabase.from("document_pages").update({
+      status: "failed",
+      error_code: "text_extraction_failed",
+      processed_at: new Date().toISOString(),
+    }).eq("file_id", fileId).eq("page_number", pageNumber);
+  }
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -41,13 +51,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid extraction request." }, { status: 400 });
   }
 
-  if (
-    typeof body.jobId !== "string" ||
-    typeof body.fileId !== "string" ||
-    !Number.isInteger(body.startPage) ||
-    (body.startPage as number) < 1
-  ) {
-    return NextResponse.json({ error: "A valid batch, file, and starting page are required." }, { status: 400 });
+  if (typeof body.jobId !== "string" || typeof body.fileId !== "string") {
+    return NextResponse.json({ error: "A valid batch and file are required." }, { status: 400 });
   }
 
   const { data: job } = await supabase.from("document_jobs")
@@ -65,18 +70,30 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
 
-  const startPage = body.startPage as number;
-  if (startPage > file.page_count) {
-    return NextResponse.json({ error: "Starting page is outside this PDF." }, { status: 400 });
+  let pageNumbers: number[];
+  if (Array.isArray(body.pageNumbers)) {
+    pageNumbers = body.pageNumbers;
+    if (!pageNumbers.length || pageNumbers.length > PAGES_PER_REQUEST ||
+      pageNumbers.some(n => !Number.isInteger(n) || n < 1 || n > file.page_count) ||
+      new Set(pageNumbers).size !== pageNumbers.length) {
+      return NextResponse.json({ error: "Choose between 1 and 10 unique valid page numbers." }, { status: 400 });
+    }
+  } else if (Number.isInteger(body.startPage) && (body.startPage as number) >= 1 && (body.startPage as number) <= file.page_count) {
+    const startPage = body.startPage as number;
+    pageNumbers = Array.from({ length: Math.min(PAGES_PER_REQUEST, file.page_count - startPage + 1) }, (_, i) => startPage + i);
+  } else {
+    return NextResponse.json({ error: "A valid starting page or page list is required." }, { status: 400 });
   }
 
   const { data: pdfBlob, error: downloadError } = await supabase.storage
     .from("private-documents")
     .download(file.storage_path);
   if (downloadError || !pdfBlob) {
-    return NextResponse.json({ error: "Could not read the private PDF. Please retry." }, { status: 409 });
+    await markPagesFailed(supabase, file.id, pageNumbers);
+    return NextResponse.json({ error: "Could not read the private PDF. Please retry the failed pages." }, { status: 409 });
   }
   if (pdfBlob.size <= 0 || pdfBlob.size > 30 * 1024 * 1024) {
+    await markPagesFailed(supabase, file.id, pageNumbers);
     return NextResponse.json({ error: "The stored PDF is outside the allowed size limit." }, { status: 422 });
   }
 
@@ -86,52 +103,58 @@ export async function POST(request: Request) {
     stopAtErrors: true,
   });
 
-  let pdf;
   try {
-    pdf = await loadingTask.promise;
+    const pdf = await loadingTask.promise;
     if (pdf.numPages !== file.page_count) {
+      await markPagesFailed(supabase, file.id, pageNumbers);
       return NextResponse.json({ error: "The stored PDF page count changed. Please contact support." }, { status: 409 });
     }
 
-    const endPage = Math.min(startPage + PAGES_PER_REQUEST - 1, file.page_count);
     let textPages = 0;
     let emptyTextPages = 0;
 
-    for (let pageNumber = startPage; pageNumber <= endPage; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const text = extractText(content.items as Array<{ str?: string; hasEOL?: boolean }>);
-      if (text) textPages++;
-      else emptyTextPages++;
+    for (const pageNumber of pageNumbers) {
+      try {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const text = extractText(content.items as Array<{ str?: string; hasEOL?: boolean }>);
+        if (text) textPages++;
+        else emptyTextPages++;
 
-      const { data: updated, error: updateError } = await supabase.from("document_pages")
-        .update({
-          status: "completed",
-          extracted_text: text,
-          error_code: null,
-          processed_at: new Date().toISOString(),
-        })
-        .eq("file_id", file.id)
-        .eq("page_number", pageNumber)
-        .select("id")
-        .maybeSingle();
+        const { data: updated, error: updateError } = await supabase.from("document_pages")
+          .update({
+            status: "completed",
+            extracted_text: text,
+            error_code: null,
+            processed_at: new Date().toISOString(),
+          })
+          .eq("file_id", file.id)
+          .eq("page_number", pageNumber)
+          .select("id")
+          .maybeSingle();
 
-      if (updateError || !updated) {
+        page.cleanup();
+        if (updateError || !updated) {
+          await markPagesFailed(supabase, file.id, [pageNumber]);
+          return NextResponse.json({
+            error: "Could not save extracted page text. Please retry this page.",
+            pageNumber,
+          }, { status: 500 });
+        }
+      } catch {
+        await markPagesFailed(supabase, file.id, [pageNumber]);
         return NextResponse.json({
-          error: "Could not save extracted page text. Please retry this page range.",
+          error: "This PDF page could not be parsed. Please retry this page.",
           pageNumber,
-        }, { status: 500 });
+        }, { status: 422 });
       }
-      page.cleanup();
     }
 
     return NextResponse.json({
       fileId: file.id,
       fileName: file.original_filename,
-      startPage,
-      endPage,
-      nextPage: endPage < file.page_count ? endPage + 1 : null,
-      processedPages: endPage - startPage + 1,
+      pageNumbers,
+      processedPages: pageNumbers.length,
       textPages,
       emptyTextPages,
       message: emptyTextPages
@@ -139,6 +162,7 @@ export async function POST(request: Request) {
         : "Text extraction completed for this page range.",
     });
   } catch {
+    await markPagesFailed(supabase, file.id, pageNumbers);
     return NextResponse.json({
       error: "This PDF could not be parsed for text. The file may be damaged or use unsupported encoding.",
     }, { status: 422 });
