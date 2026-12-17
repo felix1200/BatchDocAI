@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
 ## Implemented in main
 
@@ -15,6 +15,7 @@ Last updated: 2026-12-16
 - SEO pages for commercial invoices, business contracts, and purchase orders; sitemap, robots, metadata, and GitHub Actions typecheck/build workflow.
 - Built-in Node unit tests cover invoice, purchase-order, and contract field rules, ambiguous totals, page evidence, unknown document types, batch rule-readiness checks, XLSX structure, CSV safety, and billing catalog configuration.
 - Batch selectable-text extraction, rule-based field suggestions, evidence-backed review/edit, filters, and detailed/summary CSV, JSON, and XLSX exports.
+- Separate AI page lifecycle columns (`ai_status`, attempts, error and timestamps) from free selectable-text extraction state. Credit reservation now requires all pages to have non-empty selectable text and queues only the AI lifecycle; settlement verifies that charged credits exactly match completed AI pages and refunds the remainder.
 - Extraction provider interface plus a configurable OpenAI-compatible Chat Completions adapter. The adapter remains disabled by default, validates document type/field allowlists and source-page evidence, and forces human review. No live external AI API has been configured or called.
 - Waffo Pancake authenticated checkout route using the official `@waffo/pancake-ts` SDK. Checkout creates a server-side local payment order and passes its UUID as `orderMerchantExternalId`.
 - Waffo Pancake raw webhook endpoint verifies `x-waffo-signature` and accepts `order.completed` events only.
@@ -30,11 +31,13 @@ Last updated: 2026-12-16
 - RLS enabled on application tables; storage policies scope file paths to the authenticated user's UUID.
 - New account credit balance: 0.
 - Reservation, settlement, and Pancake credit-fulfillment RPCs are restricted to the server role.
+- AI extraction state migration applied: `20261217080358_separate_ai_page_processing_state`.
 - A consolidated bootstrap snapshot exists at `supabase/schema.sql`; it is reconstructed from the live catalog and has not yet been validated on a disposable fresh project.
 
 ## Explicitly not enabled / remaining setup
 
 - No AI provider credentials have been configured or live model calls tested. A text-only OpenAI-compatible adapter is implemented but remains disabled by default and is not yet exposed as a paid customer workflow. Scanned-image OCR remains disabled.
+- Paid AI reservation/settlement now uses independent `ai_status` fields and does not overwrite free PDF text extraction status. A durable worker/queue and customer-facing paid processing endpoint are still not implemented.
 - The current free rule-based field suggestions require selectable PDF text and manual review. They are not AI extraction and do not charge credits.
 - The Waffo Pancake integration code and database fulfillment function are in place, but merchant credentials, product IDs/prices, webhook registration, and sandbox payment tests still need configuration. No real payment has been processed by this application yet.
 - No credit package is shown until its Waffo product ID, price in cents, and credit quantity are configured as server environment variables.
@@ -48,3 +51,8 @@ Last updated: 2026-12-16
 - Do not enable paid AI/OCR credits until a provider, pricing and per-page unit economics, data-processing disclosures, verified worker, and operational tests are complete.
 - Keep all Waffo private keys and Supabase secret keys server-only. Never expose them in browser code or `NEXT_PUBLIC_*` variables.
 - Keep BatchDoc AI infrastructure separate from Rainbow Breath / OurStory AI.
+
+
+## AI page state migration
+
+The live database migration `20261217080358_separate_ai_page_processing_state` was applied and verified. `document_pages.status` remains dedicated to selectable-text extraction. `document_pages.ai_status` tracks the separate AI lifecycle (`pending`, `queued`, `processing`, `completed`, `failed`) with attempt count, error code, and timestamps. Credit reservation requires every page to have non-empty selectable text; settlement enforces one credit per completed page and refunds all uncompleted reserved pages. This does not enable paid processing: the worker and customer-facing endpoint remain disabled.
