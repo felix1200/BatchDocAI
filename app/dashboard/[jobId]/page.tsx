@@ -48,7 +48,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       <BatchFilesList jobId={jobId} files={(files||[]) as any} />
     </section>
     <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
-    <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type }))} />
+    <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
     <section className="panel">
       <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
         <h2>Extracted fields</h2>
