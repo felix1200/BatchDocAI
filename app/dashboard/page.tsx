@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import UploadPanel from "@/components/UploadPanel";
 
@@ -21,11 +22,12 @@ export default async function DashboardPage() {
     <div className="eyebrow">Workspace</div>
     <h1>Your document batches</h1>
     <p className="muted">Signed in as {user.email}. Available credits: <strong>{account?.balance ?? 0}</strong>.</p>
+    <div className="actions"><Link className="button" href="/pricing">Buy credits</Link><Link className="secondary" href="/billing/history">Payment history</Link></div>
     <UploadPanel />
     <section className="panel">
       <h2>Recent jobs</h2>
       {error ? <p className="muted">Could not load jobs: {error.message}</p> : jobs?.length ? jobs.map(job=><div className="sheet-row" key={job.id}><a href={`/dashboard/${job.id}`}>{job.id.slice(0,8)} · {job.total_files} files · {job.total_pages} pages · {job.estimated_credits} estimated credits</a><strong>{job.status}</strong></div>) : <p className="muted">No batches yet. Upload PDFs to create your first batch.</p>}
     </section>
-    <p className="notice">Upload stores PDFs in private storage. Extraction is not enabled yet; uploading does not start processing or charge credits. New accounts start at zero credits.</p>
+    <p className="notice">Uploading, selectable-text extraction, and rule-based field suggestions are currently free. Paid AI/OCR processing is not enabled and does not deduct credits.</p>
   </main>;
 }

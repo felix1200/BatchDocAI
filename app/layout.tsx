@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     default: "BatchDoc AI — Batch PDF Invoice & Contract Extraction",
     template: "%s | BatchDoc AI",
   },
-  description: "BatchDoc AI is an early-access workspace for batch PDF intake and review-first extraction of commercial invoices, business contracts, and purchase orders.",
+  description: "BatchDoc AI helps teams turn batches of commercial invoices, business contracts, and purchase orders into structured data for human review.",
   openGraph: {
     title: "BatchDoc AI — Batch PDF Document Extraction",
     description: "A review-first workflow for turning batches of PDFs into structured business data.",
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <header className="site-header">
           <a className="brand" href="/">BatchDoc<span>AI</span></a>
-          <nav><a href="/#how-it-works">How it works</a><a href="/#documents">Documents</a><a className="nav-cta" href="/login">Sign in</a></nav>
+          <nav><a href="/#how-it-works">How it works</a><a href="/#documents">Documents</a><a href="/pricing">Pricing</a><a className="nav-cta" href="/login">Sign in</a></nav>
         </header>
         {children}
         <footer className="site-footer">© {new Date().getFullYear()} BatchDoc AI. Review every extracted field before relying on it.</footer>

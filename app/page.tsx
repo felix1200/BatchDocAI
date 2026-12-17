@@ -11,9 +11,9 @@ export default function HomePage() {
         <div>
           <div className="eyebrow">Batch PDF data extraction · Early access</div>
           <h1>Turn document piles into structured business data.</h1>
-          <p>BatchDoc AI is being built for teams that work with commercial invoices, business contracts, and purchase orders. The planned workflow combines batch PDF intake, field-level evidence, human review, and structured exports.</p>
-          <div className="actions"><a className="button" href="/login">Open early-access workspace</a><a className="secondary" href="#how-it-works">See the planned workflow</a></div>
-          <p className="notice">Early-stage product. The automated extraction engine is not enabled yet. Upload test or non-confidential PDFs only.</p>
+          <p>BatchDoc AI is built for teams that work with commercial invoices, business contracts, and purchase orders. Upload PDFs in batches, extract selectable text, review field suggestions against page evidence, and export structured results.</p>
+          <div className="actions"><a className="button" href="/login">Open workspace</a><a className="secondary" href="/pricing">View pricing</a></div>
+          <p className="notice">Early-stage product. Automated AI extraction and scanned-document OCR are not enabled yet. Current text extraction and rule-based suggestions are free; upload test or non-confidential PDFs only.</p>
         </div>
         <div className="preview">
           <div className="preview-top"><strong>EXAMPLE DATA FORMAT</strong><span>Illustrative only</span></div>
@@ -34,8 +34,8 @@ export default function HomePage() {
       </div></section>
       <section className="section" id="how-it-works" style={{background:"white"}}><div className="section-inner">
         <h2>A review-first workflow</h2><p className="section-intro">The product is designed to keep people in control of important business data.</p>
-        <div className="steps"><div><div className="step-number">01 / UPLOAD</div><h3>Add PDF files in batches</h3><p className="muted">The current workspace supports private PDF upload with per-file and batch limits.</p></div><div><div className="step-number">02 / VERIFY</div><h3>Check fields against evidence</h3><p className="muted">The planned extraction output includes source pages, evidence text, and review flags.</p></div><div><div className="step-number">03 / EXPORT</div><h3>Use structured results</h3><p className="muted">CSV and JSON export routes are prepared for when extraction results are available.</p></div></div>
-        <p className="notice">Automated extraction, credit purchases, and production processing are not yet available. Do not upload confidential, personal, financial, or regulated documents.</p>
+        <div className="steps"><div><div className="step-number">01 / UPLOAD</div><h3>Add PDF files in batches</h3><p className="muted">The workspace supports private PDF upload with per-file and batch limits.</p></div><div><div className="step-number">02 / VERIFY</div><h3>Check fields against evidence</h3><p className="muted">Suggestions include source pages, evidence text, and review flags.</p></div><div><div className="step-number">03 / EXPORT</div><h3>Use structured results</h3><p className="muted">Export detailed fields or one-row-per-document summaries to CSV, JSON, and Excel.</p></div></div>
+        <p className="notice">Automated AI extraction, OCR for scanned pages, and paid processing are not yet available. Do not upload confidential, personal, financial, or regulated documents.</p>
       </div></section>
     </main>
   </>;
