@@ -25,6 +25,7 @@ In Supabase Dashboard → Authentication → Sign In / Providers, enable the pro
 - Apple: create a Services ID and configure Sign in with Apple, including the Supabase callback URL as the return URL.
 - Microsoft: configure the Microsoft Entra ID app registration and add the Supabase callback as a Web redirect URI. Supabase's provider identifier is `azure`.
 - GitHub: create an OAuth App and set its Authorization callback URL to the Supabase callback above.
+- LinkedIn: create a LinkedIn app, request the Sign In with LinkedIn using OpenID Connect product, and add the Supabase callback above to its authorized redirect URLs.
 
 Save the Client ID and Client Secret in Supabase's provider settings, not in browser code or `NEXT_PUBLIC_*` environment variables. The credentials are not stored in the BatchDoc AI repository or Vercel.
 
