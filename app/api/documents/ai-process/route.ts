@@ -69,21 +69,39 @@ export async function POST(request: Request) {
   const { data: staleFiles } = await admin.from("document_files")
     .select("id")
     .eq("job_id", job.id).eq("user_id", user.id).eq("status", "processing")
-    .lt("updated_at", staleBefore);
-  if (staleFiles?.length) {
-    const staleIds = staleFiles.map(file => file.id);
-    await admin.from("document_pages").update({
-      ai_status: "queued",
-      ai_error_code: "PROCESSING_LEASE_EXPIRED",
-      ai_processing_started_at: null,
-    }).in("file_id", staleIds).eq("ai_status", "processing").lt("ai_attempts", MAX_ATTEMPTS);
-    await admin.from("document_pages").update({
-      ai_status: "failed",
-      ai_error_code: "MAX_ATTEMPTS_EXCEEDED",
-      ai_processed_at: new Date().toISOString(),
-    }).in("file_id", staleIds).eq("ai_status", "processing").gte("ai_attempts", MAX_ATTEMPTS);
-    await admin.from("document_files").update({ status: "queued" })
-      .in("id", staleIds).eq("status", "processing");
+    .lt("ai_processing_started_at", staleBefore);
+  for (const staleFile of staleFiles || []) {
+    const { data: stalePages } = await admin.from("document_pages")
+      .select("id,ai_status,ai_attempts")
+      .eq("file_id", staleFile.id);
+    const retryable = (stalePages || []).some(page =>
+      ["queued", "processing"].includes(page.ai_status) && (page.ai_attempts || 0) < MAX_ATTEMPTS
+    );
+    if (retryable) {
+      await admin.from("document_pages").update({
+        ai_status: "queued",
+        ai_error_code: "PROCESSING_LEASE_EXPIRED",
+        ai_processing_started_at: null,
+      }).eq("file_id", staleFile.id).in("ai_status", ["queued", "processing"]).lt("ai_attempts", MAX_ATTEMPTS);
+      await admin.from("document_pages").update({
+        ai_status: "failed",
+        ai_error_code: "MAX_ATTEMPTS_EXCEEDED",
+        ai_processed_at: new Date().toISOString(),
+        ai_processing_started_at: null,
+      }).eq("file_id", staleFile.id).in("ai_status", ["queued", "processing"]).gte("ai_attempts", MAX_ATTEMPTS);
+      await admin.from("document_files").update({ status: "queued", ai_processing_started_at: null })
+        .eq("id", staleFile.id).eq("status", "processing");
+    } else {
+      await admin.from("document_pages").update({
+        ai_status: "failed",
+        ai_error_code: "MAX_ATTEMPTS_EXCEEDED",
+        ai_processed_at: new Date().toISOString(),
+        ai_processing_started_at: null,
+      }).eq("file_id", staleFile.id).in("ai_status", ["queued", "processing"]);
+      await admin.from("document_files").update({
+        status: "failed", ai_processing_started_at: null, completed_at: new Date().toISOString(),
+      }).eq("id", staleFile.id).eq("status", "processing");
+    }
   }
 
   await admin.from("document_jobs").update({ status: "processing" })
@@ -97,7 +115,7 @@ export async function POST(request: Request) {
   if (nextFile) {
     // Claim the file atomically. Only one invocation can change queued -> processing.
     const { data: claimed } = await admin.from("document_files")
-      .update({ status: "processing" })
+      .update({ status: "processing", ai_processing_started_at: new Date().toISOString() })
       .eq("id", nextFile.id).eq("status", "queued").select("id").maybeSingle();
 
     if (claimed) {
@@ -159,7 +177,7 @@ export async function POST(request: Request) {
         }).eq("file_id", nextFile.id).eq("ai_status", "processing");
         if (completePagesError) throw new Error("PAGE_COMPLETION_FAILED");
 
-        await admin.from("document_files").update({ status: "completed", completed_at: completedAt })
+        await admin.from("document_files").update({ status: "completed", completed_at: completedAt, ai_processing_started_at: null })
           .eq("id", nextFile.id).eq("status", "processing");
       } catch (error) {
         const code = errorCode(error);
@@ -175,6 +193,7 @@ export async function POST(request: Request) {
         }).eq("file_id", nextFile.id).in("ai_status", ["queued", "processing"]);
         await admin.from("document_files").update({
           status: retry ? "queued" : "failed",
+          ai_processing_started_at: null,
           completed_at: retry ? null : new Date().toISOString(),
         }).eq("id", nextFile.id).eq("status", "processing");
         await admin.from("document_processing_events").insert({

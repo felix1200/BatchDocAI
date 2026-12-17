@@ -641,3 +641,8 @@ revoke all on function public.reserve_document_job_credits(uuid,uuid) from publi
 revoke all on function public.settle_document_job(uuid,text,integer,text,text) from public, anon, authenticated;
 grant execute on function public.reserve_document_job_credits(uuid,uuid) to service_role;
 grant execute on function public.settle_document_job(uuid,text,integer,text,text) to service_role;
+
+
+-- AI file-level lease used to recover interrupted serverless processing.
+alter table public.document_files add column if not exists ai_processing_started_at timestamptz;
+create index if not exists idx_document_files_ai_processing_started on public.document_files(status, ai_processing_started_at);

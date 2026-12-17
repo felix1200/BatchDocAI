@@ -65,3 +65,5 @@ The live database migration `20261217080358_separate_ai_page_processing_state` w
 - Each file has up to three attempts. A stale processing lease older than ten minutes is recovered on the next invocation. Once all files are terminal, the job settles atomically: one credit per completed page and the remainder refunded.
 - Added an AI processing panel that appears only when `DOCUMENT_AI_ENABLED=true` and provider credentials are configured. It processes sequential requests and can resume a partially processed batch.
 - This is resumable request-driven processing, not an always-on background worker. Long batches may require the user to press Continue. Provider credentials, pricing, OCR, payment product configuration, and live end-to-end tests remain prerequisites before enabling production charging.
+
+- Added a file-level AI processing lease timestamp to recover interrupted serverless invocations without using a nonexistent `updated_at` column. Expired leases are retried only while the attempt budget remains; exhausted files are marked failed.
