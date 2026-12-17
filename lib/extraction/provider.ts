@@ -87,9 +87,9 @@ export class OpenAICompatibleExtractionProvider implements ExtractionProvider {
       throw new Error("SELECTABLE_TEXT_REQUIRED_OCR_NOT_CONFIGURED");
     }
 
-    const source = input.pages.map(page => ({
+    const source: Array<{ pageNumber: number; text: string }> = input.pages.map(page => ({
       pageNumber: page.pageNumber,
-      text: page.text,
+      text: page.text || "",
     }));
     const sourceLength = source.reduce((sum, page) => sum + page.text.length, 0);
     if (sourceLength > MAX_INPUT_CHARS) throw new Error("DOCUMENT_TEXT_TOO_LARGE_FOR_SINGLE_AI_REQUEST");

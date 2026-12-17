@@ -55,3 +55,33 @@ test("rejects a provider changing the document type", () => {
     documentType: "business_contract",
   }), input), /PROVIDER_DOCUMENT_TYPE_MISMATCH/);
 });
+
+ 
+test("calls the configured OpenAI-compatible endpoint and validates its JSON response", async () => {
+  const { OpenAICompatibleExtractionProvider } = await import("../lib/extraction/provider.ts");
+  let requestedUrl = "";
+  let requestedBody;
+  const fakeFetch = async (url, init) => {
+    requestedUrl = String(url);
+    requestedBody = JSON.parse(init.body);
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(output()) } }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const provider = new OpenAICompatibleExtractionProvider(
+    "test-key", "test-model", "https://ai.example.test/v1", fakeFetch,
+  );
+  const result = await provider.extract(input);
+  assert.equal(requestedUrl, "https://ai.example.test/v1/chat/completions");
+  assert.equal(requestedBody.model, "test-model");
+  assert.equal(requestedBody.response_format.type, "json_object");
+  assert.equal(result.fields[0].reviewRequired, true);
+});
+
+test("requires HTTPS for remote provider endpoints", async () => {
+  const { OpenAICompatibleExtractionProvider } = await import("../lib/extraction/provider.ts");
+  assert.throws(
+    () => new OpenAICompatibleExtractionProvider("key", "model", "http://ai.example.test/v1"),
+    /DOCUMENT_AI_BASE_URL_MUST_USE_HTTPS/,
+  );
+});
