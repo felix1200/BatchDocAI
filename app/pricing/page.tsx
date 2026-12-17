@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { getCreditPacks, isPancakeConfigured } from "@/lib/billing/catalog";
 import CreditPacks from "@/components/CreditPacks";
+import { getFreePagesRemaining } from "@/lib/free-page-quota";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -21,7 +22,7 @@ export default async function PricingPage() {
         .in("event_type", ["free_trial_reservation", "free_trial_refund"])
     : { data: [] };
   const freePagesUsed = Math.max(0, -((freeLedger || []).reduce((sum, item) => sum + item.amount, 0)));
-  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);
+  const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
   return <main className="dashboard">
     <div className="eyebrow">Usage-based pricing</div>
