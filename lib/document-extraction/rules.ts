@@ -39,14 +39,19 @@ function findCandidates(text: string, rule: Rule) {
   for (const block of text.split("\n")) {
     const line = block.trim();
     if (!line || line.length > 1000) continue;
-    const between = rule.key === "party_a"
-      ? line.match(/\bbetween\s+(.{2,100}?)\s+\band\b/i)
+    const partyLabel = rule.key === "party_a"
+      ? line.match(/\bparty\s*a\s*[:#\-–—]?\s*(.{2,100}?)(?=\s*(?:,?\s+and\s+party\s*b\b|,\s+(?:a|an)\s+|[;.]|$))/i)
       : rule.key === "party_b"
+        ? line.match(/\bparty\s*b\s*[:#\-–—]?\s*(.{2,100}?)(?=\s*(?:,\s+(?:a|an)\s+|[;.]|$))/i)
+        : null;
+    const between = !partyLabel && rule.key === "party_a"
+      ? line.match(/\bbetween\s+(.{2,100}?)\s+\band\b/i)
+      : !partyLabel && rule.key === "party_b"
         ? line.match(/\bbetween\s+.{2,100}?\s+\band\s+(.{2,100}?)(?=\s*(?:[,;.]|\(|$))/i)
         : null;
     const match = rule.labels.exec(line);
-    if (!between && !match) continue;
-    const raw = between ? between[1] : rule.capture ? match?.[rule.capture] : match?.[1];
+    if (!partyLabel && !between && !match) continue;
+    const raw = partyLabel ? partyLabel[1] : between ? between[1] : rule.capture ? match?.[rule.capture] : match?.[1];
     if (!raw) continue;
     const value = clean(raw).replace(/[;,|]+$/, "").trim();
     if (!value) continue;
