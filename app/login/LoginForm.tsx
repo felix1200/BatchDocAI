@@ -1,7 +1,16 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import type { Provider } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+
+const socialProviders: { provider: Provider; label: string; className: string }[] = [
+  { provider: "google", label: "Continue with Google", className: "social-google" },
+  { provider: "facebook", label: "Continue with Facebook", className: "social-facebook" },
+  { provider: "apple", label: "Continue with Apple", className: "social-apple" },
+  { provider: "azure", label: "Continue with Microsoft", className: "social-microsoft" },
+  { provider: "github", label: "Continue with GitHub", className: "social-github" },
+];
 
 export default function LoginForm() {
   const [email,setEmail] = useState("");
@@ -11,19 +20,57 @@ export default function LoginForm() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setMessage("");
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-    });
-    setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
-    setBusy(false);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+      });
+      setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
+    } catch {
+      setMessage("We could not send the sign-in link. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  return <form onSubmit={submit}>
-    <label className="field" htmlFor="email">Email address</label>
-    <input className="input" id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" />
-    <button className="button submit" type="submit" disabled={busy}>{busy ? "Sending link…" : "Continue with email link"}</button>
+  async function signInWithProvider(provider: Provider) {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=/dashboard`,
+          queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
+        },
+      });
+      if (error) setMessage(error.message);
+    } catch {
+      setMessage("This sign-in provider is not configured yet. Please use email sign-in or try another provider.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <>
+    <div className="social-login">
+      {socialProviders.map(item => <button
+        key={item.provider}
+        className={`social-button ${item.className}`}
+        type="button"
+        disabled={busy}
+        onClick={() => signInWithProvider(item.provider)}
+      >{item.label}</button>)}
+    </div>
+    <div className="auth-divider"><span>or continue with email</span></div>
+    <form onSubmit={submit}>
+      <label className="field" htmlFor="email">Email address</label>
+      <input className="input" id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" />
+      <button className="button submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Continue with email link"}</button>
+    </form>
     {message && <p className="notice" role="status">{message}</p>}
-  </form>;
+  </>;
 }
