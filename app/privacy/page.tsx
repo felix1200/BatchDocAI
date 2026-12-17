@@ -27,7 +27,7 @@ export default function PrivacyPage() {
       <h2>6. Security</h2>
       <p>We use authenticated access, private file storage, server-side authorization, and restricted service credentials. No internet service can guarantee absolute security. Never upload passwords, payment-card details, or documents you are not authorized to process.</p>
       <h2>7. Your choices</h2>
-      <p>You can delete completed or failed batches from their detail page. You may contact support to request account or personal-data deletion, subject to records we are legally required to retain.</p>
+      <p>You can delete any batch that is not actively processing from its detail page. You may contact support to request account or personal-data deletion, subject to records we are legally required to retain.</p>
       <h2>8. Children and sensitive data</h2>
       <p>BatchDoc AI is a business productivity service and is not designed for children or for processing medical records, government identifiers, payment-card data, or other highly sensitive regulated information.</p>
       <h2>9. Changes</h2>
