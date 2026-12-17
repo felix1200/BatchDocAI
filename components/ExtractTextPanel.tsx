@@ -101,7 +101,10 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
     let processed = 0;
     const failures: string[] = [];
     try {
-      for (const file of files) {
+      const filesNeedingOcr = files.filter(file =>
+        (file.document_pages || []).some(page => !page.extracted_text?.trim() && (page.ocr_attempts || 0) < 3)
+      );
+      for (const file of filesNeedingOcr) {
         let fileDone = false;
         while (!fileDone && calls < 12) {
           calls++;
