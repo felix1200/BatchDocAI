@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   }
 
   const { data: job, error: jobReadError } = await admin.from("document_jobs")
-    .select("id,user_id,status,total_files,total_pages,reserved_credits")
+    .select("id,user_id,status,total_files,total_pages,reserved_credits,free_pages_reserved")
     .eq("id", body.jobId).eq("user_id", user.id).maybeSingle();
   if (jobReadError || !job) return NextResponse.json({ error: "Batch not found." }, { status: 404 });
 
