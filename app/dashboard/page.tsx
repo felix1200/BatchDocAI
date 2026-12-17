@@ -33,7 +33,7 @@ export default async function DashboardPage() {
     <UploadPanel />
     <section className="panel">
       <h2>Recent jobs</h2>
-      {error ? <p className="muted">Could not load jobs: {error.message}</p> : jobs?.length ? jobs.map(job=><div className="sheet-row" key={job.id}><a href={`/dashboard/${job.id}`}>{job.id.slice(0,8)} · {job.total_files} files · {job.total_pages} pages · {job.total_pages} AI pages</a><strong>{job.status}</strong></div>) : <p className="muted">No batches yet. Upload PDFs to create your first batch.</p>}
+      {error ? <p className="muted">Could not load jobs: {error.message}</p> : jobs?.length ? jobs.map(job=><div className="sheet-row" key={job.id}><a href={`/dashboard/${job.id}`}>{job.id.slice(0,8)} · {job.total_files} files · {job.total_pages} pages</a><strong>{job.status}</strong></div>) : <p className="muted">No batches yet. Upload PDFs to create your first batch.</p>}
     </section>
     <p className="notice">The first 2 successfully AI-processed pages per account are free. After that, AI extraction costs 1 credit per successful page. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not deduct BatchDoc credits.</p>
   </main>;
