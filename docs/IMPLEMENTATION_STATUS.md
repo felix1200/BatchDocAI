@@ -115,3 +115,5 @@ Last updated: 2026-12-17
 - Added Privacy, Terms, Refund Policy, and Contact pages. Configure `LEGAL_ENTITY_NAME`, `BUSINESS_ADDRESS`, and `SUPPORT_EMAIL` before production.
 - Health endpoint now reports a launch-readiness boolean based on Supabase, Waffo products, AI/OCR providers, and legal contact details.
 - Waffo webhook deduplication now uses the provider-documented `eventType + eventId` key rather than hashing the raw body.
+
+- Processing-failure credit refunds now pay down outstanding payment-refund debt before restoring spendable balance. Waffo refund notifications must match the original provider order ID as well as the actual charged amount/currency.
