@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       const status = message.includes("insufficient_credits") ? 402
         : message.includes("text_extraction_incomplete") ? 409 : 400;
       return NextResponse.json({
-        error: status === 402 ? "Not enough credits. Add credits before starting AI extraction."
+        error: status === 402 ? "Your 2 free pages have been used. Add credits to process the remaining pages."
           : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
           : "This batch cannot be started for AI extraction.",
       }, { status });
