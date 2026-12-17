@@ -7,6 +7,7 @@ import ReviewFields from "@/components/ReviewFields";
 import ExtractTextPanel from "@/components/ExtractTextPanel";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 import BatchFilesList from "@/components/BatchFilesList";
+import DeleteBatchButton from "@/components/DeleteBatchButton";
 
 export default async function JobPage({ params }: { params: Promise<{jobId:string}> }) {
   const { jobId } = await params;
@@ -42,6 +43,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     <div className="eyebrow" style={{marginTop:28}}>Batch details</div>
     <h1>Document batch</h1>
     <p className="muted">Job ID: {job.id}</p>
+    <div className="actions" style={{marginBottom:16}}><DeleteBatchButton jobId={job.id} /></div>
     <section className="panel">
       <div className="cards">
         <div><span className="muted">Status</span><h3>{job.status}</h3></div>

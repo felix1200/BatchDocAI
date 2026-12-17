@@ -9,6 +9,10 @@ export async function GET() {
   const aiCredentialsConfigured = isExtractionProviderConfigured();
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && aiCredentialsConfigured;
   const ocrConfigured = process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
+  const legalContactConfigured = Boolean(process.env.SUPPORT_EMAIL && process.env.LEGAL_ENTITY_NAME && process.env.BUSINESS_ADDRESS);
+  const packageCount = getCreditPacks().length;
+  const launchReady = configured && Boolean(process.env.SUPABASE_SECRET_KEY) && billingConfigured &&
+    packageCount === 3 && aiEnabled && ocrConfigured && legalContactConfigured;
   return NextResponse.json({
     status: configured ? "ready" : "configuration_required",
     service: "batchdoc-ai",
@@ -21,9 +25,11 @@ export async function GET() {
       ocrCredentials: Boolean(process.env.DOCUMENT_OCR_API_KEY),
       ocrEnabled: ocrConfigured,
       billingCredentials: billingConfigured,
-      creditPackages: getCreditPacks().length > 0,
+      creditPackages: packageCount === 3,
+      legalContactConfigured,
+      launchReady,
       processingMode: "request-driven-resumable",
     },
-    note: "AI extraction is request-driven and resumable. OCR is available when its server-side provider is configured and enabled. A permanently running worker is not required; long batches are resumed through bounded requests.",
+    note: "Launch readiness requires Supabase, Waffo merchant credentials and all three packages, enabled AI and OCR providers, and public business contact details. Processing is request-driven and resumable."
   }, { status: configured ? 200 : 503 });
 }

@@ -102,3 +102,16 @@ Last updated: 2026-12-17
 - Checkout stores the exact Waffo product ID in the local payment order and includes the product ID/code in merchant-controlled order metadata. The signed `order.completed` webhook must echo both values, and the database compares them to the pending order before granting credits.
 - The legacy four-argument fulfillment RPC and the intermediate amount-only overload have been removed; only the current service-role-only RPC is executable.
 - Webhook amount parsing accepts only exact USD display values with at most two decimal places. Missing provider-reported charged/refunded amounts fail closed.
+
+
+## Scanned PDF OCR and production readiness
+
+- Added Mistral OCR REST adapter and an authenticated endpoint that processes up to 10 missing pages per request.
+- OCR splits source PDFs into temporary page subsets, preserves original page numbering, saves Markdown text to private Supabase rows, and tracks attempts/errors per page.
+- Added a per-file OCR lease to prevent concurrent OCR calls and allow stale-lease recovery.
+- Selectable-text extraction now preserves existing OCR text and uses a server-side admin client only after verifying the authenticated user owns the batch/file.
+- AI extraction validates every file type before reserving credits, claims page state individually, does not retry known non-retryable state errors forever, fills missing allowed fields with null, and reports the actual reserved-credit refund amount after settlement.
+- Added customer deletion of completed/failed/uploaded batches, including removal of private PDFs and cascading extracted text/review records.
+- Added Privacy, Terms, Refund Policy, and Contact pages. Configure `LEGAL_ENTITY_NAME`, `BUSINESS_ADDRESS`, and `SUPPORT_EMAIL` before production.
+- Health endpoint now reports a launch-readiness boolean based on Supabase, Waffo products, AI/OCR providers, and legal contact details.
+- Waffo webhook deduplication now uses the provider-documented `eventType + eventId` key rather than hashing the raw body.

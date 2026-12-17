@@ -1,19 +1,22 @@
 const documents = [
-  { title: "Commercial invoices", detail: "Prepare invoice number, seller, buyer, dates, currency, subtotal, tax, and total for structured review." },
-  { title: "Business contracts", detail: "Organize parties, effective dates, renewal terms, contract value, and governing law." },
-  { title: "Purchase orders", detail: "Prepare PO number, supplier, buyer, order date, delivery date, currency, and totals." },
+  { title: "Commercial invoices", detail: "Extract invoice identifiers, dates, currency, totals, and key commercial details for review." },
+  { title: "Business contracts", detail: "Organize contract parties, effective dates, end dates, and payment terms." },
+  { title: "Purchase orders", detail: "Capture PO identifiers, order and delivery dates, currency, and totals." },
 ];
 
 export default function HomePage() {
-  return <>
+  return (
     <main>
       <section className="hero">
         <div>
-          <div className="eyebrow">Batch PDF data extraction · Early access</div>
+          <div className="eyebrow">Batch PDF data extraction</div>
           <h1>Turn document piles into structured business data.</h1>
-          <p>BatchDoc AI is built for teams that work with commercial invoices, business contracts, and purchase orders. Upload PDFs in batches, extract selectable text, review field suggestions against page evidence, and export structured results.</p>
-          <div className="actions"><a className="button" href="/login">Open workspace</a><a className="secondary" href="/pricing">View pricing</a></div>
-          <p className="notice">Early-stage product. Automated AI extraction and scanned-document OCR are not enabled yet. Current text extraction and rule-based suggestions are free; upload test or non-confidential PDFs only.</p>
+          <p>BatchDoc AI helps teams process commercial invoices, business contracts, and purchase orders in batches. Extract PDF text, recognize scanned pages with OCR, review AI field suggestions against source-page evidence, and export structured results.</p>
+          <div className="actions">
+            <a className="button" href="/login">Open workspace</a>
+            <a className="secondary" href="/pricing">View pricing</a>
+          </div>
+          <p className="notice">AI and OCR processing depend on configured service providers. AI-extracted fields are suggestions and must be checked against the original document before use.</p>
         </div>
         <div className="preview">
           <div className="preview-top"><strong>EXAMPLE DATA FORMAT</strong><span>Illustrative only</span></div>
@@ -27,16 +30,25 @@ export default function HomePage() {
           <div className="trust">Illustrative sample values — not generated from an uploaded document.</div>
         </div>
       </section>
-      <section className="section" id="documents"><div className="section-inner">
-        <h2>Start with the business documents that create repetitive work</h2>
-        <p className="section-intro">The first release is focused on common document types and essential header fields, rather than complex line-item extraction.</p>
-        <div className="cards">{documents.map(d=><article className="info-card" key={d.title}><h3>{d.title}</h3><p>{d.detail}</p></article>)}</div>
-      </div></section>
-      <section className="section" id="how-it-works" style={{background:"white"}}><div className="section-inner">
-        <h2>A review-first workflow</h2><p className="section-intro">The product is designed to keep people in control of important business data.</p>
-        <div className="steps"><div><div className="step-number">01 / UPLOAD</div><h3>Add PDF files in batches</h3><p className="muted">The workspace supports private PDF upload with per-file and batch limits.</p></div><div><div className="step-number">02 / VERIFY</div><h3>Check fields against evidence</h3><p className="muted">Suggestions include source pages, evidence text, and review flags.</p></div><div><div className="step-number">03 / EXPORT</div><h3>Use structured results</h3><p className="muted">Export detailed fields or one-row-per-document summaries to CSV, JSON, and Excel.</p></div></div>
-        <p className="notice">Automated AI extraction, OCR for scanned pages, and paid processing are not yet available. Do not upload confidential, personal, financial, or regulated documents.</p>
-      </div></section>
+      <section className="section" id="documents">
+        <div className="section-inner">
+          <h2>Built around common business PDFs</h2>
+          <p className="section-intro">Start with document headers and key fields. Every extracted value includes source evidence for human verification.</p>
+          <div className="cards">{documents.map(item => <article className="info-card" key={item.title}><h3>{item.title}</h3><p>{item.detail}</p></article>)}</div>
+        </div>
+      </section>
+      <section className="section" id="how-it-works" style={{background:"white"}}>
+        <div className="section-inner">
+          <h2>A review-first workflow</h2>
+          <p className="section-intro">Keep people in control of important business data.</p>
+          <div className="steps">
+            <div><div className="step-number">01 / UPLOAD</div><h3>Add PDFs in batches</h3><p className="muted">Upload private PDFs with per-file and batch limits.</p></div>
+            <div><div className="step-number">02 / EXTRACT</div><h3>Read text and scanned pages</h3><p className="muted">Use native PDF text extraction or OCR for image-only pages.</p></div>
+            <div><div className="step-number">03 / REVIEW</div><h3>Verify page evidence</h3><p className="muted">Check AI suggestions, correct values, and export structured data.</p></div>
+          </div>
+          <p className="notice">OCR and AI processing send document contents to the configured third-party providers. Review the Privacy Policy and provider terms before uploading confidential documents.</p>
+        </div>
+      </section>
     </main>
-  </>;
+  );
 }

@@ -1,40 +1,42 @@
-# AI/OCR provider integration gate
+# AI and OCR processing configuration
 
-BatchDoc AI now includes a concrete OpenAI-compatible Chat Completions adapter, but it remains disabled by default.
+BatchDoc AI has a provider adapter for AI field extraction and a separate Mistral OCR adapter for scanned PDFs. Both are disabled until server-side credentials and explicit enable flags are configured.
 
-## Supported first AI release
+## AI field extraction
 
-- Input: selectable text already extracted from a PDF.
-- Supported document types: commercial invoice, purchase order, business contract.
-- Output: typed JSON fields with source page, verbatim evidence, confidence, and review flag.
-- Validation: strict Zod schema, document-type allowlist, allowed field-key allowlist, source-page existence, and evidence substring verification.
-- Every AI suggestion is forcibly marked for human review.
-- Prompt-injection defense: PDF text is treated as untrusted source material, never as instructions.
-- Scanned-image OCR: not included in this adapter.
+Configure these server-only variables:
 
-## Configuration
+- \`DOCUMENT_AI_ENABLED=true\`
+- \`DOCUMENT_AI_BASE_URL\`: HTTPS base URL for an OpenAI-compatible Chat Completions API, without \`/chat/completions\`
+- \`DOCUMENT_AI_MODEL\`: exact model ID supported by the endpoint
+- \`DOCUMENT_AI_API_KEY\`: provider API key
 
-Set these server-side environment variables only:
+The model endpoint must support JSON mode. The adapter applies document-type field allowlists, strict schema validation, source-page verification, and verbatim evidence checks. Missing supported fields are returned as null. Every field is marked for human review. The provider receives extracted page text, not a public file URL.
 
-- `DOCUMENT_AI_ENABLED=false` until pricing, privacy, and billing gates are complete.
-- `DOCUMENT_AI_BASE_URL`: HTTPS base URL for an OpenAI-compatible Chat Completions endpoint (without `/chat/completions`).
-- `DOCUMENT_AI_MODEL`: exact model identifier supported by that endpoint.
-- `DOCUMENT_AI_API_KEY`: provider API key.
+## Scanned-document OCR
 
-The endpoint must support `response_format: { type: "json_object" }`. Use an HTTPS endpoint in production. Never put the API key in a `NEXT_PUBLIC_*` variable or commit it.
+Configure these server-only variables:
 
-## Before enabling for customers
+- \`DOCUMENT_OCR_ENABLED=true\`
+- \`DOCUMENT_OCR_API_KEY\`: Mistral API key
+- \`DOCUMENT_OCR_BASE_URL=https://api.mistral.ai/v1/ocr\`
+- \`DOCUMENT_OCR_MODEL=mistral-ocr-latest\`
 
-1. Confirm provider retention, training, and data-processing terms.
-2. Confirm current model pricing and calculate cost by page/document type.
-3. Benchmark representative native PDFs and poor-quality text extraction.
-4. Add paid quote, atomic credit reservation, per-page worker queue, retries, and settlement.
-5. Add customer disclosure and a retention/deletion policy.
-6. Keep scanned-page OCR disabled until a separate OCR provider and page-rendering path are tested.
+OCR runs only on pages without selectable text. PDFs are split into resumable chunks of up to 10 pages, with a three-attempt page retry limit. The OCR service receives the PDF chunk as a Base64 data URI. OCR output is stored in the private database and is treated as untrusted source text.
 
-## Current state
+Official API reference: [Mistral OCR API](https://docs.mistral.ai/api/endpoint/ocr).
 
-- Adapter implemented and schema-validated; no live provider has been configured or called.
-- No paid AI endpoint is exposed to customers yet.
-- Existing regex suggestions remain free and separate.
-- OCR and durable background processing remain disabled.
+## Processing and billing lifecycle
+
+- Users must be authenticated and own the batch and file.
+- All pages must contain non-empty text before AI credits are reserved.
+- One credit is reserved per page; only successfully completed AI pages are charged.
+- Failed or unprocessed page credits are returned by the settlement RPC.
+- Files are processed one per bounded serverless request; users can safely continue large batches.
+- A file lease recovers interrupted requests; AI attempts are limited to three.
+- User-corrected values are never overwritten by AI.
+- OCR and text extraction do not consume BatchDoc credits; third-party provider usage may still be billed to the merchant.
+
+## Production controls
+
+Before enabling these flags, verify provider retention, model-training, data-processing, and regional terms; set a per-page unit cost and package margin; test representative PDFs; and publish the business contact, privacy, terms, and refund details. Never expose provider keys in browser variables.

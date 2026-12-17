@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 const deploymentHost = process.env.VERCEL_URL;
-const siteUrl = process.env.NEXT_PUBLIC_APP_URL || (deploymentHost ? `https://${deploymentHost}` : undefined);
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL || (deploymentHost ? "https://" + deploymentHost : undefined);
 
 export const metadata: Metadata = {
   metadataBase: siteUrl ? new URL(siteUrl) : undefined,
@@ -25,10 +25,24 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <header className="site-header">
           <a className="brand" href="/">BatchDoc<span>AI</span></a>
-          <nav><a href="/#how-it-works">How it works</a><a href="/#documents">Documents</a><a href="/pricing">Pricing</a><a className="nav-cta" href="/login">Sign in</a></nav>
+          <nav>
+            <a href="/#how-it-works">How it works</a>
+            <a href="/#documents">Documents</a>
+            <a href="/pricing">Pricing</a>
+            <a href="/contact">Support</a>
+            <a className="nav-cta" href="/login">Sign in</a>
+          </nav>
         </header>
         {children}
-        <footer className="site-footer">© {new Date().getFullYear()} BatchDoc AI. Review every extracted field before relying on it.</footer>
+        <footer className="site-footer">
+          <div>© {new Date().getFullYear()} BatchDoc AI. Review every extracted field before relying on it.</div>
+          <nav aria-label="Legal and support links">
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
+            <a href="/refunds">Refund policy</a>
+            <a href="/contact">Contact</a>
+          </nav>
+        </footer>
       </body>
     </html>
   );

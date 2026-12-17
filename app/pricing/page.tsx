@@ -5,7 +5,7 @@ import CreditPacks from "@/components/CreditPacks";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "BatchDoc AI credit packages for reviewing and extracting structured data from PDF invoices, contracts, and purchase orders.",
+  description: "Usage-based credit packages for BatchDoc AI PDF invoice, contract, and purchase order extraction.",
 };
 
 export default async function PricingPage() {
@@ -14,13 +14,21 @@ export default async function PricingPage() {
   const packs = getCreditPacks();
 
   return <main className="dashboard">
-    <div className="eyebrow">Simple usage-based pricing</div>
+    <div className="eyebrow">Usage-based pricing</div>
     <h1>Choose a credit package</h1>
-    <p className="muted">One credit is currently reserved as the planning unit for one document page. Final processing prices will be confirmed before paid extraction is enabled.</p>
+    <p className="muted">One credit is used for each page successfully processed by AI field extraction. Credits are reserved before a batch starts and only completed pages are charged. Credits for failed or unprocessed pages are returned automatically.</p>
     <CreditPacks packs={packs} signedIn={Boolean(user)} />
+    {!packs.length && <p className="notice">Credit packages are being configured. Please check back shortly.</p>}
     <section className="panel">
-      <h2>What credits are for</h2>
-      <p className="muted">Credits are intended for paid automated extraction once an AI/OCR provider, per-page cost, accuracy checks, and production processing have been approved. Current selectable-text extraction and deterministic rule suggestions remain free and do not deduct credits.</p>
+      <h2>What uses credits?</h2>
+      <ul>
+        <li>PDF upload: free.</li>
+        <li>Selectable PDF text extraction: free.</li>
+        <li>Scanned-page OCR preparation: no BatchDoc credits deducted; third-party OCR provider usage may have separate costs to BatchDoc.</li>
+        <li>AI field extraction: one credit per successfully completed page.</li>
+        <li>Exports and manual review: free.</li>
+      </ul>
+      <p className="muted">All AI-generated values require human review. Package prices and credit quantities are displayed before checkout.</p>
     </section>
   </main>;
 }
