@@ -83,6 +83,12 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
   const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
+  const estimatedPaidCredits = job.status === "uploaded"
+    ? Math.max(0, job.estimated_credits - freePagesRemaining)
+    : ["queued", "processing"].includes(job.status)
+      ? job.reserved_credits
+      : job.charged_credits;
+
   const storageReady = Boolean(process.env.SUPABASE_SECRET_KEY);
   const aiEnabled = storageReady && process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
   const ocrEnabled = storageReady && process.env.DOCUMENT_OCR_ENABLED === "true" && isOcrProviderConfigured();
@@ -97,7 +103,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <div className="cards">
         <div><span className="muted">Status</span><h3>{job.status}</h3></div>
         <div><span className="muted">Files / pages</span><h3>{job.total_files} / {job.total_pages}</h3></div>
-        <div><span className="muted">Estimated paid credits</span><h3>{Math.max(0, job.estimated_credits - (job.status === "uploaded" ? freePagesRemaining : job.free_pages_reserved || 0))}</h3></div>
+        <div><span className="muted">Paid credits</span><h3>{estimatedPaidCredits}</h3></div>
       </div>
     </section>
     <section className="panel">
