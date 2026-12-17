@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isExtractionProviderConfigured } from "@/lib/extraction/provider";
+import AiExtractionPanel from "@/components/AiExtractionPanel";
 import ReviewFields from "@/components/ReviewFields";
 import ExtractTextPanel from "@/components/ExtractTextPanel";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
@@ -31,6 +33,8 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     };
   }));
 
+  const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && isExtractionProviderConfigured();
+
   return <main className="dashboard">
     <a className="secondary" href="/dashboard">← Back to batches</a>
     <div className="eyebrow" style={{marginTop:28}}>Batch details</div>
@@ -49,6 +53,7 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
     </section>
     <ExtractTextPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
     <RuleExtractionPanel jobId={jobId} files={(files || []).map(file => ({ id: file.id, original_filename: file.original_filename, document_type: file.document_type, page_count: file.page_count, document_pages: file.document_pages || [] }))} />
+    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} />
     <section className="panel">
       <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap"}}>
         <h2>Extracted fields</h2>
@@ -56,6 +61,6 @@ export default async function JobPage({ params }: { params: Promise<{jobId:strin
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields}/>
     </section>
-    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Rule-based field suggestions are free and require manual review. AI extraction and OCR for scanned pages are not enabled.</p>
+    <p className="notice">Uploading and free text extraction do not reserve or charge credits. Rule-based field suggestions are free and require manual review. AI extraction is available only when the server provider is explicitly enabled; scanned-page OCR is not enabled.</p>
   </main>;
 }

@@ -56,3 +56,12 @@ Last updated: 2026-12-17
 ## AI page state migration
 
 The live database migration `20261217080358_separate_ai_page_processing_state` was applied and verified. `document_pages.status` remains dedicated to selectable-text extraction. `document_pages.ai_status` tracks the separate AI lifecycle (`pending`, `queued`, `processing`, `completed`, `failed`) with attempt count, error code, and timestamps. Credit reservation requires every page to have non-empty selectable text; settlement enforces one credit per completed page and refunds all uncompleted reserved pages. This does not enable paid processing: the worker and customer-facing endpoint remain disabled.
+
+
+## AI file processing workflow
+
+- Added authenticated `POST /api/documents/ai-process` for server-only AI processing. It reserves credits through the atomic RPC only after all pages contain selectable text, then claims and processes one PDF file per request.
+- Provider output is validated against the file's page text and document type before it is persisted. Existing user-corrected fields are preserved; all new AI suggestions remain review-required.
+- Each file has up to three attempts. A stale processing lease older than ten minutes is recovered on the next invocation. Once all files are terminal, the job settles atomically: one credit per completed page and the remainder refunded.
+- Added an AI processing panel that appears only when `DOCUMENT_AI_ENABLED=true` and provider credentials are configured. It processes sequential requests and can resume a partially processed batch.
+- This is resumable request-driven processing, not an always-on background worker. Long batches may require the user to press Continue. Provider credentials, pricing, OCR, payment product configuration, and live end-to-end tests remain prerequisites before enabling production charging.
