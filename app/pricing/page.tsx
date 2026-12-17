@@ -5,7 +5,7 @@ import CreditPacks from "@/components/CreditPacks";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "Usage-based credit packages for BatchDoc AI PDF invoice, contract, and purchase order extraction.",
+  description: "Two free AI-processed PDF pages per account, then simple pay-as-you-go credits for invoice, contract, and purchase order extraction.",
 };
 
 export default async function PricingPage() {
@@ -16,21 +16,28 @@ export default async function PricingPage() {
   const { data: account } = user
     ? await supabase.from("credit_accounts").select("debt").eq("user_id", user.id).maybeSingle()
     : { data: null };
+  const { data: freeLedger } = user
+    ? await supabase.from("credit_ledger").select("amount,event_type").eq("user_id", user.id)
+        .in("event_type", ["free_trial_reservation", "free_trial_refund"])
+    : { data: [] };
+  const freePagesUsed = Math.max(0, -((freeLedger || []).reduce((sum, item) => sum + item.amount, 0)));
+  const freePagesRemaining = Math.max(0, 2 - freePagesUsed);
 
   return <main className="dashboard">
     <div className="eyebrow">Usage-based pricing</div>
-    <h1>Choose a credit package</h1>
-    <p className="muted">One credit is used for each page successfully processed by AI field extraction. Credits are reserved before a batch starts and only completed pages are charged. Credits for failed or unprocessed pages are returned automatically.</p>
+    <h1>Simple, page-based pricing</h1>
+    <p className="muted">Every account gets 2 free pages of AI field extraction. After those pages, each successfully AI-processed page costs 1 credit. Credits are reserved before processing, and failed or unprocessed pages are refunded automatically.</p>
+    {user && <p className="notice">Your free allowance: {freePagesRemaining} of 2 pages remaining.</p>}
     <CreditPacks packs={packs} signedIn={Boolean(user)} debt={account?.debt ?? 0} checkoutEnabled={checkoutEnabled} />
     {!packs.length && <p className="notice">Credit packages are being configured. Please check back shortly.</p>}
     <section className="panel">
       <h2>What uses credits?</h2>
       <ul>
-        <li>PDF upload: free.</li>
-        <li>Selectable PDF text extraction: free.</li>
-        <li>Scanned-page OCR preparation: no BatchDoc credits deducted; third-party OCR provider usage may have separate costs to BatchDoc.</li>
-        <li>AI field extraction: one credit per successfully completed page.</li>
-        <li>Exports and manual review: free.</li>
+        <li>First 2 successfully AI-processed pages per account: free.</li>
+        <li>Additional AI field extraction: 1 credit per successfully processed page.</li>
+        <li>PDF upload and selectable-text extraction: free.</li>
+        <li>Scanned-page OCR: no BatchDoc credits deducted; third-party OCR provider usage may have separate costs to BatchDoc.</li>
+        <li>Manual review and exports: free.</li>
       </ul>
       <p className="muted">All AI-generated values require human review. Package prices and credit quantities are displayed before checkout.</p>
     </section>
