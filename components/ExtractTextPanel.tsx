@@ -66,7 +66,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
     try {
       for (const item of work) {
         for (const pageChunk of chunks(item.pages, 10)) {
-          setProgress(\`Extracting \${item.file.original_filename} · pages \${pageChunk.join(", ")} · \${done}/\${total} done\`);
+          setProgress("Extracting " + item.file.original_filename + " · pages " + pageChunk.join(", ") + " · " + done + "/" + total + " done");
           try {
             const response = await fetch("/api/documents/extract-text", {
               method: "POST",
@@ -78,14 +78,14 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
             done += result.processedPages || pageChunk.length;
           } catch (err) {
             const reason = err instanceof Error ? err.message : "Text extraction failed.";
-            failures.push(\`\${item.file.original_filename} (pages \${pageChunk.join(", ")}): \${reason}\`);
+            failures.push(item.file.original_filename + " (pages " + pageChunk.join(", ") + "): " + reason);
           }
-          setProgress(\`Processed \${done} of \${total} selected pages\`);
+          setProgress("Processed " + done + " of " + total + " selected pages");
         }
       }
       setFailedItems(failures);
-      if (failures.length) setError(\`\${failures.length} page group(s) could not be extracted. Retry failed pages or use OCR for scanned PDFs.\`);
-      else setProgress(\`Complete · \${done} pages processed. No AI/OCR API was called and no credits were charged.\`);
+      if (failures.length) setError(failures.length + " page group(s) could not be extracted. Retry failed pages or use OCR for scanned PDFs.");
+      else setProgress("Complete · " + done + " pages processed. No AI/OCR API was called and no credits were charged.");
       router.refresh();
     } finally {
       setBusy(false);
@@ -105,7 +105,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
         let fileDone = false;
         while (!fileDone && calls < 12) {
           calls++;
-          setProgress(\`OCR · \${file.original_filename} · request \${calls} · \${processed} pages recognized\`);
+          setProgress("OCR · " + file.original_filename + " · request " + calls + " · " + processed + " pages recognized");
           const response = await fetch("/api/documents/ocr", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -113,17 +113,17 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
           });
           const result = await response.json();
           if (!response.ok) {
-            failures.push(\`\${file.original_filename}: \${result.error || "OCR request failed"}\`);
+            failures.push(file.original_filename + ": " + (result.error || "OCR request failed"));
             break;
           }
           processed += result.processedPages || 0;
           if (result.failedPages > 0) {
-            failures.push(\`\${file.original_filename}: OCR could not read \${result.failedPages} page(s). Retry later or review the PDF manually.\`);
+            failures.push(file.original_filename + ": OCR could not read " + result.failedPages + " page(s). Retry later or review the PDF manually.");
             break;
           }
           fileDone = Boolean(result.done);
           if (result.blockedPages > 0) {
-            failures.push(\`\${file.original_filename}: \${result.blockedPages} page(s) reached the OCR retry limit.\`);
+            failures.push(file.original_filename + ": " + result.blockedPages + " page(s) reached the OCR retry limit.");
             break;
           }
         }
@@ -135,7 +135,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
       } else if (calls >= 12) {
         setProgress("OCR paused safely after 12 requests. Select Run OCR again to continue.");
       } else {
-        setProgress(\`OCR complete · \${processed} page(s) recognized. You can now run AI field extraction.\`);
+        setProgress("OCR complete · " + processed + " page(s) recognized. You can now run AI field extraction.");
       }
       router.refresh();
     } catch (err) {
@@ -160,7 +160,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled }: Props) {
       <button className="secondary" type="button" disabled={busy || counts.failed === 0} onClick={() => processText("failed")}>
         Retry failed text pages
       </button>
-      {ocrEnabled && <button className="secondary" type="button" disabled={busy || counts.emptyText === 0} onClick={runOcr}>
+      {ocrEnabled && <button className="secondary" type="button" disabled={busy || counts.emptyText <= counts.ocrBlocked} onClick={runOcr}>
         {busy ? "Processing…" : "Run OCR on scanned pages"}
       </button>}
     </div>
