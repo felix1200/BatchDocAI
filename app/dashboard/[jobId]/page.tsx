@@ -85,7 +85,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     <div className="eyebrow" style={{ marginTop: 28 }}>Batch details</div>
     <h1>Document batch</h1>
     <p className="muted">Job ID: {job.id}</p>
-    <div className="actions" style={{ marginBottom: 16 }}><DeleteBatchButton jobId={job.id} /></div>
+    <div className="actions" style={{ marginBottom: 16 }}><DeleteBatchButton jobId={job.id} enabled={storageReady} /></div>
     <section className="panel">
       <div className="cards">
         <div><span className="muted">Status</span><h3>{job.status}</h3></div>
