@@ -22,7 +22,7 @@ export default function TermsPage() {
       <h2>4. AI output and human review</h2>
       <p>AI and OCR outputs can be incomplete, inaccurate, or misleading. They are suggestions, not legal, tax, accounting, financial, or professional advice. You must verify every field against the original document before relying on it.</p>
       <h2>5. Credits and payments</h2>
-      <p>Credit packages, prices, and included credits are displayed at checkout. Credits are consumed only for successfully completed AI extraction pages under the published billing rules. OCR and selectable-text preparation do not consume BatchDoc AI credits unless the pricing page expressly says otherwise. Payment is processed by Waffo Pancake. Credits are account-bound, have no cash value, and cannot be transferred. Refund requests are handled under applicable law and the refund policy.</p>
+      <p>Credit packages, prices, and included credits are displayed at checkout. Each account receives its first 2 successfully AI-processed PDF pages free. After the free allowance is used, each successfully AI-processed page consumes 1 credit. Failed or unprocessed pages are not charged, and unused reservations are returned. OCR and selectable-text preparation do not consume BatchDoc AI credits unless the pricing page expressly says otherwise. Payment is processed by Waffo Pancake. Credits are account-bound, have no cash value, and cannot be transferred. Refund requests are handled under applicable law and the refund policy.</p>
       <h2>6. Availability and limits</h2>
       <p>We may apply file-size, page-count, batch-size, request, and fair-use limits to protect service reliability. We do not guarantee uninterrupted or error-free operation.</p>
       <h2>7. Suspension and termination</h2>
