@@ -12,7 +12,7 @@ const socialProviders: { provider: Provider; label: string; className: string }[
   { provider: "github", label: "Continue with GitHub", className: "social-github" },
   { provider: "linkedin_oidc", label: "Continue with LinkedIn", className: "social-linkedin" },
   { provider: "discord", label: "Continue with Discord", className: "social-discord" },
-  { provider: "twitter", label: "Continue with X", className: "social-x" },
+  { provider: "x", label: "Continue with X", className: "social-x" },
 ];
 
 export default function LoginForm() {
