@@ -1,6 +1,8 @@
 import type { Provider } from "@supabase/supabase-js";
 
-export const SUPPORTED_OAUTH_PROVIDERS: readonly Provider[] = [
+export type BatchDocOAuthProvider = Provider | "x";
+
+export const SUPPORTED_OAUTH_PROVIDERS: readonly BatchDocOAuthProvider[] = [
   "google",
   "facebook",
   "apple",
@@ -15,14 +17,14 @@ type AuthSettings = {
   external?: Record<string, unknown>;
 };
 
-export function getConfiguredOAuthProviders(settings: unknown): Provider[] {
+export function getConfiguredOAuthProviders(settings: unknown): BatchDocOAuthProvider[] {
   if (!settings || typeof settings !== "object") return [];
   const external = (settings as AuthSettings).external;
   if (!external || typeof external !== "object") return [];
   return SUPPORTED_OAUTH_PROVIDERS.filter(provider => external[provider] === true);
 }
 
-export async function fetchConfiguredOAuthProviders(): Promise<Provider[]> {
+export async function fetchConfiguredOAuthProviders(): Promise<BatchDocOAuthProvider[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !publishableKey) return [];
