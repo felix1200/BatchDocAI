@@ -3,7 +3,8 @@ import { fetchConfiguredOAuthProviders } from "@/lib/supabase/auth-providers";
 
 export const metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const enabledProviders = await fetchConfiguredOAuthProviders();
   return <main className="auth-wrap"><section className="auth-card">
     <div className="eyebrow">BatchDoc AI workspace</div>
     <h1>Sign in to BatchDoc AI</h1>
