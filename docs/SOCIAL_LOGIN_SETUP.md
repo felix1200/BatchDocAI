@@ -1,6 +1,6 @@
 # Social sign-in setup
 
-BatchDoc AI uses Supabase Auth. The login page supports Google, Facebook, Apple, Microsoft, GitHub, and LinkedIn, alongside the existing email magic-link flow.
+BatchDoc AI uses Supabase Auth. The login page supports Google, Facebook, Apple, Microsoft, GitHub, and LinkedIn, alongside the existing email magic-link flow. It checks Supabase Auth settings at request time and only displays providers that are actually enabled, so users will not see dead-end buttons for providers that have not been configured.
 
 ## Supabase callback URLs
 
