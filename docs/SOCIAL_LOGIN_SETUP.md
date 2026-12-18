@@ -1,6 +1,6 @@
 # Social sign-in setup
 
-BatchDoc AI uses Supabase Auth. The login page supports Google, Facebook, Apple, Microsoft, GitHub, and LinkedIn, alongside the existing email magic-link flow.
+BatchDoc AI uses Supabase Auth. The login page supports Google, Facebook, Apple, Microsoft, GitHub, LinkedIn, Discord, and X (Twitter), alongside the existing email magic-link flow.
 
 ## Supabase callback URLs
 
@@ -26,6 +26,8 @@ In Supabase Dashboard → Authentication → Sign In / Providers, enable the pro
 - Microsoft: configure the Microsoft Entra ID app registration and add the Supabase callback as a Web redirect URI. Supabase's provider identifier is `azure`.
 - GitHub: create an OAuth App and set its Authorization callback URL to the Supabase callback above.
 - LinkedIn: create a LinkedIn app, request the Sign In with LinkedIn using OpenID Connect product, and add the Supabase callback above to its authorized redirect URLs.
+- Discord: create an application in the Discord Developer Portal, add the Supabase callback above as an OAuth2 redirect URI, and configure the client ID and secret.
+- X (Twitter): create an app in the X Developer Portal, enable OAuth 2.0 with the required user authentication scopes, and add the Supabase callback above as the callback/redirect URI.
 
 Save the Client ID and Client Secret in Supabase's provider settings, not in browser code or `NEXT_PUBLIC_*` environment variables. The credentials are not stored in the BatchDoc AI repository or Vercel.
 
