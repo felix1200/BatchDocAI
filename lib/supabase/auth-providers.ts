@@ -26,7 +26,8 @@ export async function fetchConfiguredOAuthProviders(): Promise<Provider[]> {
   if (!url || !publishableKey) return [];
 
   try {
-    const response = await fetch(`${url.replace(/\\/+$/, "")}/auth/v1/settings`, {
+    const baseUrl = url.endsWith("/") ? url.slice(0, -1) : url;
+    const response = await fetch(`${baseUrl}/auth/v1/settings`, {
       headers: { apikey: publishableKey },
       cache: "no-store",
       signal: AbortSignal.timeout(4000),
