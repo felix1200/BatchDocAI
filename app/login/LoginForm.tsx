@@ -66,7 +66,7 @@ export default function LoginForm({ enabledProviders }: { enabledProviders: Prov
         onClick={() => signInWithProvider(item.provider)}
       >{item.label}</button>)}
     </div>
-    <div className="auth-divider"><span>or continue with email</span></div>
+    {enabledProviders.length > 0 && <div className="auth-divider"><span>or continue with email</span></div>}
     <form onSubmit={submit}>
       <label className="field" htmlFor="email">Email address</label>
       <input className="input" id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" />
