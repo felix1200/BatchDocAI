@@ -65,7 +65,7 @@ export default function LoginForm({ enabledProviders }: { enabledProviders: Prov
         disabled={busy}
         onClick={() => signInWithProvider(item.provider)}
       >{item.label}</button>)}
-    </div>
+    </div>}
     {enabledProviders.length > 0 && <div className="auth-divider"><span>or continue with email</span></div>}
     <form onSubmit={submit}>
       <label className="field" htmlFor="email">Email address</label>
