@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import type { Provider } from "@supabase/supabase-js";
-import type { BatchDocOAuthProvider } from "@/lib/supabase/auth-providers";
+import { fetchConfiguredOAuthProviders, type BatchDocOAuthProvider } from "@/lib/supabase/auth-providers";
 import { createClient } from "@/lib/supabase/client";
 
 const socialProviders: { provider: BatchDocOAuthProvider; label: string; className: string }[] = [
@@ -16,10 +16,22 @@ const socialProviders: { provider: BatchDocOAuthProvider; label: string; classNa
   { provider: "x", label: "Continue with X", className: "social-x" },
 ];
 
-export default function LoginForm({ enabledProviders }: { enabledProviders: BatchDocOAuthProvider[] }) {
+export default function LoginForm() {
+  const [enabledProviders, setEnabledProviders] = useState<BatchDocOAuthProvider[]>([]);
+  const [providerCheckComplete, setProviderCheckComplete] = useState(false);
   const [email,setEmail] = useState("");
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchConfiguredOAuthProviders().then(providers => {
+      if (!active) return;
+      setEnabledProviders(providers);
+      setProviderCheckComplete(true);
+    });
+    return () => { active = false; };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,6 +83,8 @@ export default function LoginForm({ enabledProviders }: { enabledProviders: Batc
       >{item.label}</button>)}
     </div>}
     {enabledProviders.length > 0 && <div className="auth-divider"><span>or continue with email</span></div>}
+    {providerCheckComplete && enabledProviders.length === 0 && <p className="muted">Social sign-in options will appear here once they are enabled in the authentication settings.</p>}
+    {!providerCheckComplete && <p className="muted">Checking available sign-in options…</p>}
     <form onSubmit={submit}>
       <label className="field" htmlFor="email">Email address</label>
       <input className="input" id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" />
