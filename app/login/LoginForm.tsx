@@ -2,9 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import type { Provider } from "@supabase/supabase-js";
+import type { BatchDocOAuthProvider } from "@/lib/supabase/auth-providers";
 import { createClient } from "@/lib/supabase/client";
 
-const socialProviders: { provider: Provider; label: string; className: string }[] = [
+const socialProviders: { provider: BatchDocOAuthProvider; label: string; className: string }[] = [
   { provider: "google", label: "Continue with Google", className: "social-google" },
   { provider: "facebook", label: "Continue with Facebook", className: "social-facebook" },
   { provider: "apple", label: "Continue with Apple", className: "social-apple" },
@@ -15,7 +16,7 @@ const socialProviders: { provider: Provider; label: string; className: string }[
   { provider: "x", label: "Continue with X", className: "social-x" },
 ];
 
-export default function LoginForm({ enabledProviders }: { enabledProviders: Provider[] }) {
+export default function LoginForm({ enabledProviders }: { enabledProviders: BatchDocOAuthProvider[] }) {
   const [email,setEmail] = useState("");
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
@@ -37,14 +38,15 @@ export default function LoginForm({ enabledProviders }: { enabledProviders: Prov
     }
   }
 
-  async function signInWithProvider(provider: Provider) {
+  async function signInWithProvider(provider: BatchDocOAuthProvider) {
     if (busy) return;
     setBusy(true);
     setMessage("");
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        // Supabase Auth supports "x"; the pinned supabase-js version predates its Provider union update.
+        provider: provider as Provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
           queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
