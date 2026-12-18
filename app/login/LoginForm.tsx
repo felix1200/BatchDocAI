@@ -13,7 +13,7 @@ const socialProviders: { provider: Provider; label: string; className: string }[
   { provider: "linkedin_oidc", label: "Continue with LinkedIn", className: "social-linkedin" },
 ];
 
-export default function LoginForm() {
+export default function LoginForm({ enabledProviders }: { enabledProviders: Provider[] }) {
   const [email,setEmail] = useState("");
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
@@ -57,8 +57,8 @@ export default function LoginForm() {
   }
 
   return <>
-    <div className="social-login">
-      {socialProviders.map(item => <button
+    {enabledProviders.length > 0 && <div className="social-login">
+      {socialProviders.filter(item => enabledProviders.includes(item.provider)).map(item => <button
         key={item.provider}
         className={`social-button ${item.className}`}
         type="button"
