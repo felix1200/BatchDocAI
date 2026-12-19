@@ -8,11 +8,11 @@ test("reads the Qwen OCR custom result from a Responses API payload", () => {
       type: "message",
       content: [{
         type: "custom",
-        ocr_result: " Invoice # 100 \\nTotal: $120.00 ",
+        ocr_result: " Invoice # 100 \nTotal: $120.00 ",
       }],
     }],
   });
-  assert.equal(result, "Invoice # 100 \\nTotal: $120.00");
+  assert.equal(result, "Invoice # 100 \nTotal: $120.00");
 });
 
 test("supports the standard output_text fallback", () => {
