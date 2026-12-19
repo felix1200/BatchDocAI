@@ -1,6 +1,6 @@
 # BatchDoc AI implementation and acceptance status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
 
 ## Current application
 
@@ -68,14 +68,14 @@ The live Supabase project ref is `pygtnjgatzowvcbziihz` (region `us-west-1`). Th
 
 The provider must support OpenAI-compatible Chat Completions JSON mode. Use an approved provider/model for confidential business documents. AI calls have not yet been live-tested with production credentials.
 
-### Optional scanned PDF OCR
+### Scanned PDF OCR (Qwen3.5-OCR)
 
 - `DOCUMENT_OCR_ENABLED=true`
 - `DOCUMENT_OCR_API_KEY`
-- `DOCUMENT_OCR_BASE_URL=https://api.mistral.ai/v1/ocr`
-- `DOCUMENT_OCR_MODEL=mistral-ocr-latest`
+- `DOCUMENT_OCR_BASE_URL=https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`
+- `DOCUMENT_OCR_MODEL=qwen3.5-ocr`
 
-OCR processes up to 10 missing-text pages per request and is resumable. It does not deduct BatchDoc credits, but the OCR provider may charge the operator. Live OCR calls have not yet been tested with production credentials.
+OCR uses the Qwen3.5-OCR Responses API. Each OCR request creates a one-page PDF from the original, stores it temporarily in the private bucket, and sends a short-lived signed URL to the provider. Results are mapped to the original page; temporary files are deleted after processing. Each page has up to three attempts. OCR does not deduct BatchDoc credits, but the provider may charge the operator. Environment readiness does not prove that a live provider request succeeds; live OCR still requires synthetic-PDF acceptance testing.
 
 ### Public legal/contact information
 
@@ -93,7 +93,7 @@ Still requiring end-to-end validation:
 
 1. Authenticated upload and server-side finalization with real PDFs.
 2. Selectable-text extraction and rule suggestions on a text PDF.
-3. OCR on an image-only PDF with a configured Mistral key.
+3. OCR on an image-only PDF with a configured Qwen3.5-OCR key and Responses API endpoint.
 4. AI extraction with a configured provider key, including evidence validation and preservation of user corrections.
 5. Manual field edits followed by CSV, JSON, and XLSX export; open the XLSX in Excel or LibreOffice.
 6. Batch deletion and confirmation that the private storage objects and database rows are removed.
