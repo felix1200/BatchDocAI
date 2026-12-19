@@ -193,9 +193,12 @@ export async function POST(request: Request) {
       code,
     }, { status: 502 });
   } finally {
-    if (temporaryOcrPath) {
-      await admin.storage.from("private-documents").remove([temporaryOcrPath]);
+    try {
+      if (temporaryOcrPath) {
+        await admin.storage.from("private-documents").remove([temporaryOcrPath]);
+      }
+    } finally {
+      await admin.from("document_files").update({ ocr_processing_started_at: null }).eq("id", file.id);
     }
-    await admin.from("document_files").update({ ocr_processing_started_at: null }).eq("id", file.id);
   }
 }
