@@ -7,12 +7,12 @@ BatchDoc AI is a Next.js application for batch PDF intake, scanned-document OCR,
 1. Sign in with Supabase email magic link.
 2. Upload up to 20 PDF files per batch (30 MB and 100 pages per file; 500 pages per batch).
 3. Extract selectable PDF text for free.
-4. Recognize scanned/image-only pages with the configured Mistral OCR provider.
+4. Recognize scanned/image-only pages with the configured Qwen3.5-OCR provider through the Responses API.
 5. Run AI-assisted field extraction for commercial invoices, purchase orders, and business contracts.
 6. Review source-page evidence, correct fields, and export detailed or per-document CSV/XLSX/JSON results.
 7. Delete completed or failed batches, including private PDFs and derived page data.
 
-AI fields are suggestions and always require human review. The current AI adapter supports OpenAI-compatible Chat Completions endpoints with JSON mode. OCR uses the Mistral OCR REST API. Both providers are disabled until server-side environment variables are configured.
+AI fields are suggestions and always require human review. The current AI adapter supports OpenAI-compatible Chat Completions endpoints with JSON mode. OCR uses the Qwen3.5-OCR Responses API. AI extraction and OCR are independently configured with server-side environment variables.
 
 ## Billing
 
@@ -27,7 +27,7 @@ One credit is reserved per page before AI extraction and only successfully compl
 - Vercel deployment.
 - Waffo Pancake payment checkout and webhook verification.
 - OpenAI-compatible AI extraction provider (configurable).
-- Mistral OCR provider (configurable).
+- Qwen3.5-OCR provider via the OpenAI-compatible Responses API (configurable).
 - Request-driven resumable processing; one file or OCR chunk is processed per bounded request. No always-on worker is required.
 
 ## Local development
