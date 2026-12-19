@@ -1,27 +1,45 @@
-export type OcrPageText = { index: number; markdown: string };
+export function parseQwenOcrText(payload: unknown): string {
+  if (!payload || typeof payload !== "object") throw new Error("OCR_INVALID_RESPONSE");
 
-export function parseOcrPages(payload: unknown, expectedPages: number): OcrPageText[] {
-  if (!payload || typeof payload !== "object" || !Array.isArray((payload as { pages?: unknown }).pages)) {
-    throw new Error("OCR_INVALID_RESPONSE");
+  const response = payload as {
+    output?: unknown;
+    output_text?: unknown;
+  };
+
+  let fallbackText: string | null = null;
+  if (Array.isArray(response.output)) {
+    for (const item of response.output) {
+      if (!item || typeof item !== "object") continue;
+      const content = (item as { content?: unknown }).content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        if (!part || typeof part !== "object") continue;
+        const entry = part as { ocr_result?: unknown; text?: unknown };
+        if (typeof entry.ocr_result === "string") return entry.ocr_result.trim();
+        if (entry.ocr_result && typeof entry.ocr_result === "object") {
+          return JSON.stringify(entry.ocr_result);
+        }
+        if (fallbackText === null && typeof entry.text === "string") fallbackText = entry.text.trim();
+      }
+    }
   }
-  const pages = (payload as { pages: unknown[] }).pages;
-  if (pages.length !== expectedPages) throw new Error("OCR_PAGE_COUNT_MISMATCH");
-  return pages.map((entry, position) => {
-    if (!entry || typeof entry !== "object") throw new Error("OCR_INVALID_PAGE");
-    const item = entry as { index?: unknown; markdown?: unknown };
-    const index = typeof item.index === "number" && Number.isInteger(item.index) ? item.index : position;
-    if (index !== position || typeof item.markdown !== "string") throw new Error("OCR_INVALID_PAGE");
-    return { index, markdown: item.markdown.trim() };
-  });
+
+  if (fallbackText !== null) return fallbackText;
+  if (typeof response.output_text === "string") return response.output_text.trim();
+  throw new Error("OCR_INVALID_RESPONSE");
 }
 
 export function getOcrConfiguration() {
   const enabled = process.env.DOCUMENT_OCR_ENABLED === "true";
-  const apiKey = process.env.DOCUMENT_OCR_API_KEY;
-  const endpoint = process.env.DOCUMENT_OCR_BASE_URL || "https://api.mistral.ai/v1/ocr";
-  const model = process.env.DOCUMENT_OCR_MODEL || "mistral-ocr-latest";
   if (!enabled) return null;
-  if (!apiKey) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
+
+  const apiKey = process.env.DOCUMENT_OCR_API_KEY;
+  const configuredEndpoint = process.env.DOCUMENT_OCR_BASE_URL;
+  const model = process.env.DOCUMENT_OCR_MODEL || "qwen3.5-ocr";
+  if (!apiKey || !configuredEndpoint) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
+
+  const baseUrl = configuredEndpoint.replace(/\/+$/, "");
+  const endpoint = baseUrl.endsWith("/responses") ? baseUrl : baseUrl + "/responses";
   if (new URL(endpoint).protocol !== "https:") throw new Error("OCR_ENDPOINT_MUST_USE_HTTPS");
   return { apiKey, endpoint, model };
 }
@@ -30,14 +48,14 @@ export function isOcrProviderConfigured() {
   try { return getOcrConfiguration() !== null; } catch { return false; }
 }
 
-export async function requestMistralOcr(
-  pdfBytes: Uint8Array,
-  expectedPages: number,
+export async function requestQwenOcr(
+  signedPdfUrl: string,
   fetchImpl: typeof fetch = fetch,
-) {
+): Promise<string> {
   const config = getOcrConfiguration();
   if (!config) throw new Error("OCR_PROVIDER_NOT_ENABLED");
-  const base64 = Buffer.from(pdfBytes).toString("base64");
+  if (new URL(signedPdfUrl).protocol !== "https:") throw new Error("OCR_FILE_URL_MUST_USE_HTTPS");
+
   const response = await fetchImpl(config.endpoint, {
     method: "POST",
     headers: {
@@ -46,15 +64,21 @@ export async function requestMistralOcr(
     },
     body: JSON.stringify({
       model: config.model,
-      document: {
-        type: "document_url",
-        document_url: "data:application/pdf;base64," + base64,
-      },
-      include_blocks: false,
-      include_image_base64: false,
+      input: [{
+        role: "user",
+        content: [
+          { type: "input_file", file_url: signedPdfUrl },
+          {
+            type: "input_text",
+            text: "Read all text from this single-page PDF. Preserve invoice numbers, dates, currency symbols, decimal points, line items, and table content. Do not guess missing or unreadable values.",
+          },
+        ],
+      }],
+      ocr_options: { task: "document_parsing" },
     }),
     signal: AbortSignal.timeout(50_000),
   });
+
   if (!response.ok) throw new Error("OCR_PROVIDER_HTTP_" + response.status);
-  return parseOcrPages(await response.json(), expectedPages);
+  return parseQwenOcrText(await response.json());
 }
