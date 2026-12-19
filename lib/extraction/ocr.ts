@@ -36,7 +36,7 @@ export function getOcrConfiguration() {
   const model = process.env.DOCUMENT_OCR_MODEL || "qwen3.5-ocr";
   if (!apiKey || !configuredEndpoint) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
 
-  const baseUrl = configuredEndpoint.replace(/\\/+$/, "");
+  const baseUrl = configuredEndpoint.replace(/\/+$/, "");
   const endpoint = baseUrl.endsWith("/responses") ? baseUrl : baseUrl + "/responses";
   if (new URL(endpoint).protocol !== "https:") throw new Error("OCR_ENDPOINT_MUST_USE_HTTPS");
   return { apiKey, endpoint, model };
