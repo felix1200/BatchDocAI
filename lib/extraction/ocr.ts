@@ -6,6 +6,7 @@ export function parseQwenOcrText(payload: unknown): string {
     output_text?: unknown;
   };
 
+  let fallbackText: string | null = null;
   if (Array.isArray(response.output)) {
     for (const item of response.output) {
       if (!item || typeof item !== "object") continue;
@@ -18,11 +19,12 @@ export function parseQwenOcrText(payload: unknown): string {
         if (entry.ocr_result && typeof entry.ocr_result === "object") {
           return JSON.stringify(entry.ocr_result);
         }
-        if (typeof entry.text === "string") return entry.text.trim();
+        if (fallbackText === null && typeof entry.text === "string") fallbackText = entry.text.trim();
       }
     }
   }
 
+  if (fallbackText !== null) return fallbackText;
   if (typeof response.output_text === "string") return response.output_text.trim();
   throw new Error("OCR_INVALID_RESPONSE");
 }
