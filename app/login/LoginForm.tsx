@@ -5,6 +5,12 @@ import type { Provider } from "@supabase/supabase-js";
 import { fetchConfiguredOAuthProviders, type BatchDocOAuthProvider } from "@/lib/supabase/auth-providers";
 import { createClient } from "@/lib/supabase/client";
 
+// Never derive the auth callback from window.location.origin: magic links can be
+// opened from mail clients, previews, or local development sessions. Production
+// must always return to the canonical deployed application URL.
+const APP_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://batchdoc-ai.vercel.app").replace(/\/$/, "");
+const AUTH_CALLBACK_URL = `${APP_URL}/auth/callback`;
+
 const socialProviders: { provider: BatchDocOAuthProvider; label: string; className: string }[] = [
   { provider: "google", label: "Continue with Google", className: "social-google" },
   { provider: "facebook", label: "Continue with Facebook", className: "social-facebook" },
@@ -40,7 +46,7 @@ export default function LoginForm() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+        options: { emailRedirectTo: AUTH_CALLBACK_URL },
       });
       setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
     } catch {
@@ -60,7 +66,7 @@ export default function LoginForm() {
         // Supabase Auth supports "x"; the pinned supabase-js version predates its Provider union update.
         provider: provider as Provider,
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: AUTH_CALLBACK_URL,
           queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
         },
       });
