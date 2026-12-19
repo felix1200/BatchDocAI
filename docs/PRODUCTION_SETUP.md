@@ -60,16 +60,20 @@ Set:
 
 The provider must support Chat Completions and response_format: { type: "json_object" }. Choose a model/provider whose retention, training, and data-processing terms are suitable for business documents.
 
-## 5. Scanned PDF OCR provider
+## 5. Scanned PDF OCR provider (Qwen3.5-OCR)
 
-Set:
+Set these server-only variables:
 
 - DOCUMENT_OCR_ENABLED=true
 - DOCUMENT_OCR_API_KEY
-- DOCUMENT_OCR_BASE_URL=https://api.mistral.ai/v1/ocr
-- DOCUMENT_OCR_MODEL=mistral-ocr-latest
+- DOCUMENT_OCR_BASE_URL=https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
+- DOCUMENT_OCR_MODEL=qwen3.5-ocr
 
-The application only sends pages without selectable text to OCR. It splits each PDF into resumable chunks of at most 10 pages, preserves page numbering, and limits retries to three attempts per page.
+Use the base URL for the Alibaba Cloud Model Studio workspace and region that owns the API key. The application calls the Responses API (the adapter appends /responses when it is not already present) and sends PDF input with document_parsing OCR options. Qwen3.5-OCR PDF input requires the Responses API; do not configure a Chat Completions endpoint.
+
+Only pages without selectable text are sent for OCR. The application splits the original PDF into one-page temporary PDFs, stores them in the private Supabase bucket, and provides a short-lived read-only signed URL to the provider. OCR output is mapped back to the corresponding original page. Temporary files are deleted after the request, and each page is limited to three attempts. OCR does not consume BatchDoc credits, although the OCR provider may charge separately.
+
+Use synthetic or otherwise authorized documents for testing. Review the provider's data retention, training, region, and contractual terms before sending confidential business documents.
 
 ## 6. Deployment and acceptance checks
 
