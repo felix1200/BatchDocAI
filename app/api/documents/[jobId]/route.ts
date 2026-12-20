@@ -48,7 +48,10 @@ export async function DELETE(
     if (tempListError) {
       return NextResponse.json({ error: "Could not verify temporary OCR files. The batch was not deleted." }, { status: 500 });
     }
-    const tempPaths = (tempFiles || []).map(item => `${tempPrefix}/${item.name}`);
+    // Supabase list() may include folder entries (id=null); only remove real objects.
+    const tempPaths = (tempFiles || [])
+      .filter(item => item.id)
+      .map(item => `${tempPrefix}/${item.name}`);
     if (tempPaths.length) {
       const { error: tempRemoveError } = await storage.remove(tempPaths);
       if (tempRemoveError) {
