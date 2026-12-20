@@ -1,6 +1,6 @@
 # BatchDoc AI implementation and acceptance status
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
 
 ## Current application
 
@@ -17,7 +17,8 @@ Implemented application workflows:
 - Rule-based field suggestions with source page/evidence, manual review, correction, and filters.
 - Detailed and summary CSV, JSON, and XLSX exports.
 - Batch deletion for the owner, including private storage cleanup and cascading database records.
-- Optional OpenAI-compatible AI field extraction and optional Mistral OCR for image-only/scanned pages. Both are disabled until their server-side configuration is complete.
+- Upload cancellation with private PDF and temporary OCR object cleanup; cancellation is rejected while a recent OCR lease is active.
+- Optional OpenAI-compatible AI field extraction and optional Qwen3.5-OCR for image-only/scanned pages. Both require server-side configuration.
 - AI processing is request-driven and resumable; it is not a continuously running background worker. AI suggestions are always marked for human review.
 
 ## Production smoke test
@@ -39,7 +40,7 @@ A non-destructive browser smoke test was run against `https://batchdoc-ai.vercel
 
 This smoke test did not authenticate, upload a file, create records, call AI/OCR providers, or change production data. Public-page rendering is verified; the authenticated document lifecycle still requires end-to-end acceptance with test PDFs.
 
-The health endpoint now distinguishes core processing readiness from full launch readiness:
+The health endpoint distinguishes core processing readiness from full launch readiness:
 - `coreReady`: public Supabase configuration and server-only `SUPABASE_SECRET_KEY` are present.
 - `aiExtractionReady`: core readiness plus enabled AI provider credentials.
 - `ocrReady`: core readiness plus enabled OCR provider credentials.
@@ -97,7 +98,8 @@ Still requiring end-to-end validation:
 4. AI extraction with a configured provider key, including evidence validation and preservation of user corrections.
 5. Manual field edits followed by CSV, JSON, and XLSX export; open the XLSX in Excel or LibreOffice.
 6. Batch deletion and confirmation that the private storage objects and database rows are removed.
-7. Retry and resume behavior after an interrupted processing request.
+7. Upload cancellation, including cleanup of unfinalized files and temporary OCR objects.
+8. Retry and resume behavior after an interrupted processing request.
 
 Synthetic test PDFs should be used; do not upload real customer documents during QA.
 
@@ -111,4 +113,4 @@ Synthetic test PDFs should be used; do not upload real customer documents during
 
 ## Scope note
 
-Billing and Waffo Pancake are intentionally tracked separately from this document-processing acceptance checklist. A successful public-page smoke test is not evidence that document processing is ready for customers.
+Billing and Waffo Pancake are tracked separately from this document-processing acceptance checklist. A successful public-page smoke test is not evidence that document processing is ready for customers.
