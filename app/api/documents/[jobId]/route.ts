@@ -27,12 +27,39 @@ export async function DELETE(
   }
 
   const { data: files, error: filesError } = await admin.from("document_files")
-    .select("storage_path").eq("job_id", job.id).eq("user_id", user.id);
+    .select("id,storage_path,ocr_processing_started_at")
+    .eq("job_id", job.id).eq("user_id", user.id);
   if (filesError) return NextResponse.json({ error: "Could not verify batch files." }, { status: 500 });
+
+  // OCR runs before AI billing starts, so the job status alone cannot tell us
+  // whether a provider request is still using a temporary signed PDF.
+  const activeOcrLease = (files || []).some(file =>
+    file.ocr_processing_started_at &&
+    new Date(file.ocr_processing_started_at).getTime() > Date.now() - 10 * 60 * 1000
+  );
+  if (activeOcrLease) {
+    return NextResponse.json({ error: "OCR is still processing this batch. Wait for it to finish before deleting the batch." }, { status: 409 });
+  }
+
+  const storage = admin.storage.from("private-documents");
+  for (const file of files || []) {
+    const tempPrefix = `ocr-tmp/${user.id}/${job.id}/${file.id}`;
+    const { data: tempFiles, error: tempListError } = await storage.list(tempPrefix, { limit: 1000 });
+    if (tempListError) {
+      return NextResponse.json({ error: "Could not verify temporary OCR files. The batch was not deleted." }, { status: 500 });
+    }
+    const tempPaths = (tempFiles || []).map(item => `${tempPrefix}/${item.name}`);
+    if (tempPaths.length) {
+      const { error: tempRemoveError } = await storage.remove(tempPaths);
+      if (tempRemoveError) {
+        return NextResponse.json({ error: "Could not remove temporary OCR files. The batch was not deleted." }, { status: 500 });
+      }
+    }
+  }
 
   const paths = (files || []).map(file => file.storage_path);
   if (paths.length) {
-    const { error: storageError } = await admin.storage.from("private-documents").remove(paths);
+    const { error: storageError } = await storage.remove(paths);
     if (storageError) {
       return NextResponse.json({ error: "Could not remove the private PDF files. The batch was not deleted." }, { status: 500 });
     }
