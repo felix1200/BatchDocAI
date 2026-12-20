@@ -48,15 +48,14 @@ export async function POST(request: Request) {
     .eq("id", body.fileId).eq("job_id", job.id).eq("user_id", user.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
 
-  const now = new Date();
-  const staleBefore = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
-  const lease = await admin.from("document_files")
-    .update({ ocr_processing_started_at: now.toISOString() })
-    .eq("id", file.id)
-    .or("ocr_processing_started_at.is.null,ocr_processing_started_at.lt." + staleBefore)
-    .select("id").maybeSingle();
-  if (lease.error || !lease.data) {
-    return NextResponse.json({ error: "OCR is already running for this file. Wait a moment and refresh." }, { status: 409 });
+  // The RPC locks the parent job row, serializing OCR startup against deletion/cancellation.
+  const lease = await admin.rpc("acquire_document_file_ocr_lease", {
+    p_job_id: job.id,
+    p_file_id: file.id,
+    p_user_id: user.id,
+  });
+  if (lease.error || lease.data !== true) {
+    return NextResponse.json({ error: "This batch is being deleted, is no longer upload-ready, or OCR is already running. Refresh and try again." }, { status: 409 });
   }
 
   let activePageIds: string[] = [];
