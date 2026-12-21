@@ -35,6 +35,9 @@ export async function POST(request: Request) {
   if (lockResult === "invalid_status") {
     return NextResponse.json({ error: "Only unprocessed uploads can be cancelled." }, { status: 409 });
   }
+  if (lockResult === "finalization_active") {
+    return NextResponse.json({ error: "This upload is still being finalized. Wait a moment before cancelling it." }, { status: 409 });
+  }
   if (lockResult === "ocr_active") {
     return NextResponse.json({ error: "OCR is still processing this batch. Wait for it to finish before cancelling the upload." }, { status: 409 });
   }
