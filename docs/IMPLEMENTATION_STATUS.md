@@ -90,7 +90,7 @@ These values populate public legal/contact pages and should be real before accep
 
 ## Test coverage and known validation gaps
 
-Automated tests cover document field rules, evidence checks, unknown document types, CSV safety, XLSX structure, and configuration helpers. CI also runs TypeScript checking and a production build.
+Automated tests cover document field rules, evidence checks, unknown document types, CSV safety, XLSX structure, configuration helpers, and the Qwen OCR Responses API request contract (endpoint, model, OCR task, HTTPS enforcement, response parsing, and provider errors). CI also runs TypeScript checking and a production build.
 
 Still requiring end-to-end validation:
 
