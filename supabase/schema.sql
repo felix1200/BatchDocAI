@@ -258,8 +258,7 @@ begin
   if v_job.deletion_started_at is not null then
     raise exception 'document_job_deletion_in_progress' using errcode='22023';
   end if;
-  if v_job.finalization_started_at is not null
-    and v_job.finalization_started_at > now()-interval '10 minutes' then
+  if v_job.finalization_started_at is not null then
     raise exception 'document_job_finalization_in_progress' using errcode='22023';
   end if;
   if v_job.status in ('queued','processing','completed','partially_completed') then
@@ -1177,11 +1176,7 @@ begin
   if p_user_id is null then raise exception 'user_required' using errcode='22023'; end if;
   select * into v_job from public.document_jobs where id=p_job_id and user_id=p_user_id for update;
   if not found or v_job.status <> 'uploaded' then return false; end if;
-  if v_job.deletion_started_at is not null and v_job.deletion_started_at > now()-interval '10 minutes' then return false; end if;
-  if v_job.finalization_started_at is not null and v_job.finalization_started_at > now()-interval '10 minutes' then return false; end if;
-  if v_job.deletion_started_at is not null or v_job.finalization_started_at is not null then
-    update public.document_jobs set deletion_started_at=null,finalization_started_at=null where id=p_job_id and user_id=p_user_id;
-  end if;
+  if v_job.deletion_started_at is not null or v_job.finalization_started_at is not null then return false; end if;
   update public.document_files set ocr_processing_started_at=now()
     where id=p_file_id and job_id=p_job_id and user_id=p_user_id
       and (ocr_processing_started_at is null or ocr_processing_started_at < now()-interval '10 minutes')
