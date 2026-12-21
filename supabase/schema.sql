@@ -254,6 +254,9 @@ begin
   if v_user is null then raise exception 'user_required' using errcode='22023'; end if;
   select * into v_job from public.document_jobs where id=p_job_id and user_id=v_user for update;
   if not found then raise exception 'job_not_found' using errcode='P0002'; end if;
+  if v_job.deletion_started_at is not null then
+    raise exception 'document_job_deletion_in_progress' using errcode='22023';
+  end if;
   if v_job.status in ('queued','processing','completed','partially_completed') then
     select balance into v_balance from public.credit_accounts where user_id=v_user;
     return query select v_job.id,v_job.status,v_job.reserved_credits,coalesce(v_balance,0);
