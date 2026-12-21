@@ -47,7 +47,7 @@ export async function POST(
 
   const { data: updated, error: updateError } = await admin.from("document_files")
     .update({ document_type: documentType })
-    .eq("id", file.id).eq("job_id", jobId).eq("user_id", user.id)
+    .eq("id", file.id).eq("job_id", jobId).eq("user_id", user.id).eq("status", "uploaded")
     .select("id").maybeSingle();
   if (updateError) return NextResponse.json({ error: "Could not update document type. Please retry." }, { status: 500 });
   if (!updated) return NextResponse.json({ error: "This file can no longer be changed. Refresh and try again." }, { status: 409 });
