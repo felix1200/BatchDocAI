@@ -80,6 +80,19 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Server-side document storage is not configured. Please contact support." }, { status: 503 });
   }
+
+  // Reuse the per-file pre-AI processing lease so OCR, text extraction,
+  // cancellation, deletion, and credit reservation cannot race each other.
+  const lease = await admin.rpc("acquire_document_file_ocr_lease", {
+    p_job_id: job.id,
+    p_file_id: file.id,
+    p_user_id: user.id,
+  });
+  if (lease.error || lease.data !== true) {
+    return NextResponse.json({ error: "This batch is being finalized, deleted, or another text/OCR request is running. Refresh and try again." }, { status: 409 });
+  }
+
+  try {
   const { data: pdfBlob, error: downloadError } = await admin.storage.from("private-documents").download(file.storage_path);
   if (downloadError || !pdfBlob) {
     await markPagesFailed(admin, file.id, pageNumbers);
@@ -163,5 +176,8 @@ export async function POST(request: Request) {
     }, { status: 422 });
   } finally {
     await loadingTask.destroy().catch(() => undefined);
+  }
+  } finally {
+    await admin.from("document_files").update({ ocr_processing_started_at: null }).eq("id", file.id);
   }
 }
