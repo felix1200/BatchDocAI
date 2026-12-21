@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       review_required: true,
     };
     const write = existing
-      = await admin.from("document_extractions").update({ ...values, updated_at: new Date().toISOString() }).eq("id", existing.id)
+      ? await admin.from("document_extractions").update({ ...values, updated_at: new Date().toISOString() }).eq("id", existing.id)
       : await supabase.from("document_extractions").insert({ file_id: file.id, field_key: item.rule.key, ...values });
     if (write.error) return NextResponse.json({ error: "Could not save extracted fields. Please retry." }, { status: 500 });
     saved++;
