@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { DOCUMENT_TYPES, detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE, type DocumentType } from "@/lib/document-types";
 
 export const runtime = "nodejs";
@@ -23,6 +24,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid batch details." }, { status: 400 });
   }
 
+  let admin;
+  try { admin = createAdminClient(); } catch {
+    return NextResponse.json({ error: "Secure batch coordination is not configured." }, { status: 503 });
+  }
+  const { data: lockResult, error: lockError } = await admin.rpc("acquire_document_job_finalization_lock", {
+    p_job_id: body.jobId,
+    p_user_id: user.id,
+  });
+  if (lockError) return NextResponse.json({ error: "Could not safely lock this upload for finalization." }, { status: 500 });
+  if (lockResult === "not_found") return NextResponse.json({ error: "Batch not found." }, { status: 404 });
+  if (lockResult === "deleting") return NextResponse.json({ error: "This upload is being cancelled or deleted. Refresh and try again." }, { status: 409 });
+  if (lockResult === "already_finalizing") return NextResponse.json({ error: "This upload is already being finalized. Wait a moment and refresh." }, { status: 409 });
+  if (lockResult !== "acquired") return NextResponse.json({ error: "Only an unprocessed upload can be finalized." }, { status: 409 });
+
+  try {
   const { data: job, error: jobError } = await supabase.from("document_jobs")
     .select("id,total_files,total_pages,status")
     .eq("id", body.jobId)
@@ -200,4 +216,10 @@ export async function POST(request: Request) {
     totalPages: job.total_pages,
     estimatedCredits: job.total_pages,
   });
+  } finally {
+    await admin.rpc("release_document_job_finalization_lock", {
+      p_job_id: body.jobId!,
+      p_user_id: user.id,
+    });
+  }
 }
