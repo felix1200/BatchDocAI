@@ -261,6 +261,13 @@ begin
   if v_job.finalization_started_at is not null then
     raise exception 'document_job_finalization_in_progress' using errcode='22023';
   end if;
+  if exists (
+    select 1 from public.document_files f
+    where f.job_id = v_job.id and f.user_id = p_user_id
+      and f.ocr_processing_started_at > now() - interval '10 minutes'
+  ) then
+    raise exception 'document_text_processing_in_progress' using errcode='22023';
+  end if;
   if v_job.status in ('queued','processing','completed','partially_completed') then
     select balance into v_balance from public.credit_accounts where user_id=v_user;
     return query select v_job.id,v_job.status,v_job.reserved_credits,coalesce(v_balance,0);
