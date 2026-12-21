@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 const PAGES_PER_REQUEST = 10;
 const MAX_FILE_BYTES = 30 * 1024 * 1024;
 
