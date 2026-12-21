@@ -1,6 +1,6 @@
 # BatchDoc AI implementation and acceptance status
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 ## Current application
 
@@ -22,6 +22,19 @@ Implemented application workflows:
 - Upload finalization now acquires a parent-job coordination lock. Cancellation/deletion refuses to proceed during active finalization; OCR and AI credit reservation also refuse to run while a deletion/finalization marker exists. All coordination RPCs are service-role-only. Stale finalization markers can be reclaimed by retrying finalization after 10 minutes.
 - Optional OpenAI-compatible AI field extraction and optional Qwen3.5-OCR for image-only/scanned pages. Both require server-side configuration.
 - AI processing is request-driven and resumable; it is not a continuously running background worker. AI suggestions are always marked for human review.
+
+## Latest pre-launch verification (2026-12-21)
+
+Latest main commit: `2523d5388a764fd4a4a2936fc7bc74a4c19e7298`.
+
+- GitHub Actions for the latest main commit completed successfully: dependency install, lint, unit tests, TypeScript check, and production build.
+- Vercel's GitHub deployment status for the latest main commit reported `success` (deployment completed). The Vercel management API was not available to the connected inspection session, and the production health endpoint could not be independently fetched from that session; do not treat deployment status as end-to-end runtime verification.
+- Live Supabase project is `ACTIVE_HEALTHY`. The recent OCR/deletion, AI reservation/deletion, upload finalization/cancellation, finalization lease hardening, and AI reservation/text-processing migrations are applied.
+- Confirmed every public application table has RLS enabled; `private-documents` is a private bucket with owner-scoped read/upload/delete policies. The privileged SECURITY DEFINER RPCs are server-role-only and their bodies use schema-qualified table references.
+- Found that authenticated table-level UPDATE privileges are intentionally absent for `document_files` and `document_extractions`. Updated the document-type, manual-review, and repeat rule-extraction API routes to perform narrowly scoped server-side writes only after authenticating the caller and verifying batch/file/field ownership. Document-type update also includes an atomic `status='uploaded'` filter to prevent a race with processing.
+- The three permission-related route fixes are committed directly to `main`; no branch or pull request was created.
+
+This is still not a full customer acceptance sign-off. Real authenticated upload/finalization, OCR and AI provider calls, manual review/export, Waffo checkout/webhook/refund, and deletion cleanup have not been exercised end-to-end against production. Confirm live provider credentials, all three Waffo product mappings, and legal contact values before taking customer payments.
 
 ## Production smoke test
 
