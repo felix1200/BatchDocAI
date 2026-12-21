@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOCUMENT_TYPES, detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE, type DocumentType } from "@/lib/document-types";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 type FinalFile = { name: string; size: number; pageCount: number; path: string; documentType?: DocumentType };
 
