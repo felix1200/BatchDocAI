@@ -63,11 +63,12 @@ export async function POST(request: Request) {
     if (reserveError) {
       const message = reserveError.message || "";
       const status = message.includes("insufficient_credits") ? 402
-        : message.includes("text_extraction_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") ? 409 : 400;
+        : message.includes("text_extraction_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") ? 409 : 400;
       return NextResponse.json({
         error: status === 402 ? "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages."
           : message.includes("deletion_in_progress") ? "This batch is being deleted. Refresh the page and try again later."
           : message.includes("finalization_in_progress") ? "This batch is still being finalized. Refresh the page and try again shortly."
+          : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
           : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
           : "This batch cannot be started for AI extraction.",
       }, { status });
