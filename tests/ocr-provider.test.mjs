@@ -56,7 +56,7 @@ test("rejects a response without an OCR result", () => {
   assert.throws(() => parseQwenOcrText({ output: [] }), /OCR_INVALID_RESPONSE/);
 });
 
-test("builds the regional Responses endpoint and defaults the model", () => {
+test("builds the regional Responses endpoint and defaults the model", async () => {
   await withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
