@@ -18,7 +18,7 @@ Implemented application workflows:
 - Detailed and summary CSV, JSON, and XLSX exports.
 - Batch deletion for the owner, including private storage cleanup and cascading database records.
 - Upload cancellation with private PDF and temporary OCR object cleanup; cancellation is rejected while a recent OCR lease is active.
-- OCR lease acquisition is serialized with batch deletion/cancellation by locking the parent job row in PostgreSQL. Deletion/cancellation obtains a job-level lock before storage cleanup; active OCR is rejected, and failed deletion attempts release the lock. Stale deletion locks are recoverable after 10 minutes.
+- Selectable-text extraction and OCR share a per-file pre-AI processing lease, serialized with batch deletion/cancellation and AI credit reservation by locking the parent job row in PostgreSQL. Deletion/cancellation obtains a job-level lock before storage cleanup; active extraction is rejected, and failed deletion attempts release the lock. Stale operation locks are recoverable after 10 minutes.
 - Upload finalization now acquires a parent-job coordination lock. Cancellation/deletion refuses to proceed during active finalization; OCR and AI credit reservation also refuse to run while a deletion/finalization marker exists. All coordination RPCs are service-role-only. Stale finalization markers can be reclaimed by retrying finalization after 10 minutes.
 - Optional OpenAI-compatible AI field extraction and optional Qwen3.5-OCR for image-only/scanned pages. Both require server-side configuration.
 - AI processing is request-driven and resumable; it is not a continuously running background worker. AI suggestions are always marked for human review.
