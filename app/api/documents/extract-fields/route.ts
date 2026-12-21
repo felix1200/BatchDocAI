@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { extractRuleSuggestions } from "@/lib/document-extraction/rules";
 
 export const runtime = "nodejs";
@@ -35,6 +36,11 @@ export async function POST(request: Request) {
   const output = extractRuleSuggestions(file.document_type, pages);
   if (!output) return NextResponse.json({ error: "Choose Invoice, Purchase Order, or Contract as the document type before extracting fields." }, { status: 422 });
 
+  let admin;
+  try { admin = createAdminClient(); } catch {
+    return NextResponse.json({ error: "Secure field updates are not configured." }, { status: 503 });
+  }
+
   let saved = 0;
   for (const item of output) {
     const { data: existing, error: readError } = await supabase.from("document_extractions")
@@ -51,7 +57,7 @@ export async function POST(request: Request) {
       review_required: true,
     };
     const write = existing
-      ? await supabase.from("document_extractions").update({ ...values, updated_at: new Date().toISOString() }).eq("id", existing.id)
+      = await admin.from("document_extractions").update({ ...values, updated_at: new Date().toISOString() }).eq("id", existing.id)
       : await supabase.from("document_extractions").insert({ file_id: file.id, field_key: item.rule.key, ...values });
     if (write.error) return NextResponse.json({ error: "Could not save extracted fields. Please retry." }, { status: 500 });
     saved++;
