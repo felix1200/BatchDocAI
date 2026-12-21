@@ -18,13 +18,20 @@ function withOcrEnv(values, run) {
     if (Object.hasOwn(values, key)) process.env[key] = values[key];
     else delete process.env[key];
   }
-  try {
-    return run();
-  } finally {
+  const restore = () => {
     for (const key of keys) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
     }
+  };
+  try {
+    const result = run();
+    if (result && typeof result.then === "function") return result.finally(restore);
+    restore();
+    return result;
+  } catch (error) {
+    restore();
+    throw error;
   }
 }
 
@@ -50,7 +57,7 @@ test("rejects a response without an OCR result", () => {
 });
 
 test("builds the regional Responses endpoint and defaults the model", () => {
-  withOcrEnv({
+  await withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
     DOCUMENT_OCR_BASE_URL: "https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/",
