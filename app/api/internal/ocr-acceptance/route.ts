@@ -102,6 +102,7 @@ export async function POST(request: Request) {
       ocrResultType: Array.isArray(ocrResultValue) ? "array" : typeof ocrResultValue,
       ocrResultKeys: ocrResultValue && typeof ocrResultValue === "object" ? Object.keys(ocrResultValue as Record<string, unknown>) : [],
       ocrResultPreview: typeof ocrResultValue === "string" ? ocrResultValue.slice(0, 2500) : JSON.stringify(ocrResultValue ?? null).slice(0, 3500),
+      generatedImageBase64: Buffer.from(image).toString("base64"),
       finishReason: firstChoice.finish_reason ?? null,
       usage: root.usage ?? null,
     }, { status: 200 });
