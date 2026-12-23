@@ -161,7 +161,7 @@ export async function POST(request: Request) {
         source_page_number: page.page_number,
         completed_pages: completedPages,
         failed_pages: failedPages,
-        provider: "qwen-vl-ocr",
+        provider: "qwen3.5-ocr",
       },
     });
 
