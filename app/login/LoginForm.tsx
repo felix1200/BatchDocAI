@@ -27,7 +27,7 @@ export default function LoginForm() {
   const [providerCheckComplete, setProviderCheckComplete] = useState(false);
   const [email,setEmail] = useState("");
   const [message,setMessage] = useState("");
-  const [busy,setBusy] = useState(false);
+  const [busy,setBusy] = useState(false);\n  const [emailCooldown, setEmailCooldown] = useState(0);\n\n  useEffect(() => {\n    if (emailCooldown <= 0) return;\n    const timer = window.setTimeout(() => setEmailCooldown(value => Math.max(0, value - 1)), 1000);\n    return () => window.clearTimeout(timer);\n  }, [emailCooldown]);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +94,7 @@ export default function LoginForm() {
     <form onSubmit={submit}>
       <label className="field" htmlFor="email">Email address</label>
       <input className="input" id="email" type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" />
-      <button className="button submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Continue with email link"}</button>
+      <button className="button submit" type="submit" disabled={busy || emailCooldown > 0}>{emailCooldown > 0 ? `Please wait (${emailCooldown}s)` : busy ? "Sending link…" : "Continue with email link"}</button>
     </form>
     {message && <p className="notice" role="status">{message}</p>}
   </>;
