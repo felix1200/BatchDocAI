@@ -2,10 +2,19 @@ export function parseQwenOcrText(payload: unknown): string {
   if (!payload || typeof payload !== "object") throw new Error("OCR_INVALID_RESPONSE");
 
   const response = payload as {
-    choices?: Array<{ message?: { content?: unknown } }>;
+    choices?: Array<{
+      message?: {
+        content?: unknown;
+        ocr_result?: { processed_text?: unknown };
+        processed_text?: unknown;
+      };
+    }>;
   };
-  const content = response.choices?.[0]?.message?.content;
+  const message = response.choices?.[0]?.message;
+  const processedText = message?.ocr_result?.processed_text ?? message?.processed_text;
+  if (typeof processedText === "string" && processedText.trim()) return processedText.trim();
 
+  const content = message?.content;
   if (typeof content === "string" && content.trim()) return content.trim();
   if (Array.isArray(content)) {
     const text = content
@@ -31,7 +40,7 @@ export function getOcrConfiguration() {
 
   const apiKey = process.env.DOCUMENT_OCR_API_KEY;
   const configuredBaseUrl = process.env.DOCUMENT_OCR_BASE_URL;
-  const model = process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr";
+  const model = process.env.DOCUMENT_OCR_MODEL || "qwen3.5-ocr";
   if (!apiKey || !configuredBaseUrl) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
 
   const baseUrl = configuredBaseUrl.replace(/\/+$/, "");
@@ -91,16 +100,15 @@ export async function requestQwenOcr(
     },
     body: JSON.stringify({
       model: config.model,
-      temperature: 0,
-      max_tokens: 8192,
       messages: [{
         role: "user",
         content: [
           {
-            type: "text",
-            text: "Perform OCR on this scanned business document page. Transcribe all readable text exactly, preserving line breaks, invoice numbers, dates, currency symbols, decimal points, table rows, and totals. Do not infer or invent unreadable values. Return only the recognized text.",
+            type: "image_url",
+            image_url: { url: signedImageUrl },
+            min_pixels: 3072,
+            max_pixels: 8388608,
           },
-          { type: "image_url", image_url: { url: signedImageUrl } },
         ],
       }],
     }),
