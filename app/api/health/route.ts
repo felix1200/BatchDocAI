@@ -19,7 +19,7 @@ export async function GET() {
   const supportEmail = process.env.SUPPORT_EMAIL || "yumufeng1219@gmail.com";
   const legalContactConfigured = Boolean(legalEntity && businessAddress && supportEmail);
   const processingReady = coreReady && aiEnabled && ocrEnabled && legalContactConfigured;
-  const launchReady = betaMode ? processingReady : processingReady && false;
+  const launchReady = betaMode && processingReady;
 
   return NextResponse.json({
     status: coreReady ? "ready" : "degraded",
