@@ -3,8 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getFreePagesRemaining } from "@/lib/free-page-quota";
 
 export const metadata: Metadata = {
-  title: "Free Beta",
-  description: "Try BatchDoc AI during the free beta. Each account includes ten AI-processed PDF pages.",
+  title: "Free Usage",
+  description: "Current free usage included with every BatchDoc AI account.",
 };
 
 export default async function PricingPage() {
@@ -18,12 +18,12 @@ export default async function PricingPage() {
   const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
   return <main className="dashboard">
-    <div className="eyebrow">Free beta · Early access</div>
-    <h1>Try BatchDoc AI for free</h1>
-    <p className="muted">During the beta, every account can process its first 10 successfully AI-extracted PDF pages at no charge. Payments and credit purchases are not available during this period.</p>
-    {user && <p className="notice">Your remaining AI allowance: {freePagesRemaining} of 10 pages.</p>}
+    <div className="eyebrow">Free access</div>
+    <h1>Use BatchDoc AI for free</h1>
+    <p className="muted">BatchDoc AI is currently free to use. Every account includes its first 10 successfully AI-processed PDF pages at no charge. No payment is required.</p>
+    {user && <p className="notice">Your remaining free AI allowance: {freePagesRemaining} of 10 pages.</p>}
     <section className="panel">
-      <h2>Included in the beta</h2>
+      <h2>Included at no charge</h2>
       <ul>
         <li>Batch upload of commercial invoices, purchase orders, and business contracts.</li>
         <li>PDF text extraction and scanned-page OCR when the provider is configured.</li>
@@ -31,7 +31,7 @@ export default async function PricingPage() {
         <li>Human review, field corrections, and CSV, JSON, and XLSX exports.</li>
         <li>Failed or unprocessed pages are not counted as successfully processed free pages.</li>
       </ul>
-      <p className="muted">The ten-page allowance is an account-level beta limit, not a recurring daily allowance. Additional paid processing is not available yet.</p>
+      <p className="muted">The ten-page allowance is a one-time account-level limit, not a recurring daily allowance. We may add paid plans as the service grows. Any future pricing will be shown clearly before users are asked to pay.</p>
       <div className="actions"><a className="button" href="/login">Open free workspace</a></div>
     </section>
     <section className="panel">
