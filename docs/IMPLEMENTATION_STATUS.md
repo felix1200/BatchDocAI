@@ -25,7 +25,7 @@ Implemented application workflows:
 
 ## Latest pre-launch verification (2026-12-21)
 
-Latest main commit: `f88cdba3a728e59966d0de75c37d431df15ac7ec` (free-beta health readiness adjustment; subsequent direct-to-main beta commits are recorded in Git history).
+Latest application-code commit before this documentation refresh: `f88cdba3a728e59966d0de75c37d431df15ac7ec`.
 
 - GitHub Actions for the latest main commit completed successfully: dependency install, lint, unit tests, TypeScript check, and production build.
 - Vercel's GitHub deployment status for the latest main commit reported `success` (deployment completed). The Vercel management API was not available to the connected inspection session, and the production health endpoint could not be independently fetched from that session; do not treat deployment status as end-to-end runtime verification.
