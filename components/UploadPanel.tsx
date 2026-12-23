@@ -57,7 +57,7 @@ export default function UploadPanel() {
       if(!finalizeResponse.ok) throw new Error(finalized.error||"Uploads completed but batch verification failed. Please contact support with batch ID "+jobId);
       setResult(finalized);
       setMessage("");
-      router.refresh();
+      router.push(`/dashboard/${finalized.jobId}`);
     } catch(error) {
       const reason=error instanceof Error?error.message:"Upload failed.";
       if(jobId) {
