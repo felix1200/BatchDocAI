@@ -38,6 +38,25 @@ export async function POST(request: Request) {
     if (signError || !data?.signedUrl) throw new Error("TEMP_IMAGE_SIGNING_FAILED");
     const config = getOcrConfiguration();
     if (!config) throw new Error("OCR_CONFIGURATION_MISSING");
+    const referenceResponse = await fetch(config.endpoint, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + config.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.model,
+        messages: [{ role: "user", content: [
+          { type: "image_url", image_url: { url: "https://img.alicdn.com/imgextra/i2/O1CN01ktT8451iQutqReELT_!!6000000004408-0-tps-689-487.jpg" }, min_pixels: 3072, max_pixels: 8388608 },
+        ] }],
+      }),
+      signal: AbortSignal.timeout(50000),
+    });
+    const referenceRaw = await referenceResponse.text();
+    let referencePayload: unknown = null;
+    try { referencePayload = JSON.parse(referenceRaw) as unknown; } catch {}
+    const referenceRoot = referencePayload && typeof referencePayload === "object" ? referencePayload as Record<string, unknown> : {};
+    const referenceChoices = Array.isArray(referenceRoot.choices) ? referenceRoot.choices : [];
+    const referenceMessage = referenceChoices[0] && typeof referenceChoices[0] === "object"
+      ? ((referenceChoices[0] as Record<string, unknown>).message as Record<string, unknown> | undefined) ?? {}
+      : {};
     const providerResponse = await fetch(config.endpoint, {
       method: "POST",
       headers: { Authorization: "Bearer " + config.apiKey, "Content-Type": "application/json" },
@@ -67,6 +86,10 @@ export async function POST(request: Request) {
       ok: true,
       providerCall: "http_200",
       model: config.model,
+      referenceSampleHttpStatus: referenceResponse.status,
+      referenceSampleContentPreview: typeof referenceMessage.content === "string" ? referenceMessage.content.slice(0, 1500) : JSON.stringify(referenceMessage.content ?? null).slice(0, 1500),
+      referenceSampleOcrResult: JSON.stringify(referenceMessage.ocr_result ?? null).slice(0, 1500),
+      referenceSampleUsage: referenceRoot.usage ?? null,
       topLevelKeys: Object.keys(root),
       choicesType: Array.isArray(root.choices) ? "array" : typeof root.choices,
       choiceCount: choices.length,
