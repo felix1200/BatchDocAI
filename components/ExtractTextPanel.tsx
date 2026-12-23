@@ -24,7 +24,8 @@ function chunks<T>(items: T[], size: number) {
   return result;
 }
 
-export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, storageReady }: Props) {\n  const autoStarted = useRef(false);
+export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, storageReady }: Props) {
+  const autoStarted = useRef(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -217,6 +218,8 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, 
 
   useEffect(() => {
     if (!autoStarted.current && storageReady) void autoProcess();
+    // The job id is the stable trigger; the ref prevents duplicate runs after refreshes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
   return <section className="panel">
