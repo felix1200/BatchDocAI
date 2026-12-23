@@ -1,6 +1,6 @@
 # BatchDoc AI implementation and acceptance status
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22
 
 ## Current application
 
@@ -129,3 +129,14 @@ Synthetic test PDFs should be used; do not upload real customer documents during
 ## Scope note
 
 Billing and Waffo Pancake are tracked separately from this document-processing acceptance checklist. A successful public-page smoke test is not evidence that document processing is ready for customers.
+
+
+## Free beta launch configuration (2026-12-22)
+
+- Beta is the default application mode unless `BATCHDOC_BETA_MODE=false` is explicitly set. Payment checkout API returns HTTP 410 while beta mode is active, even if legacy Waffo credentials exist.
+- Home and pricing pages now advertise a free beta. Pricing and terms explain that each account receives a one-time allowance of 2 successfully AI-processed pages; payment and additional paid processing are unavailable during beta.
+- The existing atomic database credit reservation and settlement RPCs remain in use. This preserves the two-page free allowance and prevents concurrent requests from bypassing the account limit. Failed/unprocessed pages follow the existing settlement/refund behavior.
+- Public legal/contact pages now fall back to the owner-confirmed details: YuMuFeng; SANDUN HANGZHOU ZHEJIANG; yumufeng1219@gmail.com. Matching Vercel environment variables should still be configured for explicit production settings.
+- Health endpoint reports beta mode, the two-page allowance, AI/OCR configuration, and processing readiness. Environment checks do not prove successful live provider calls.
+- Payments, Waffo products, and checkout are deliberately out of scope until a separate paid-launch decision.
+- Still required before inviting external beta users: verify the actual Vercel project/environment, confirm AI and OCR Production credentials, and complete synthetic-PDF end-to-end tests. Never use real customer documents for initial QA.
