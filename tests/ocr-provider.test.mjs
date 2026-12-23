@@ -35,7 +35,7 @@ function withOcrEnv(values, run) {
   }
 }
 
-test("reads plain text from a Qwen VL OCR chat completion", () => {
+test("reads plain text from a Qwen OCR chat completion", () => {
   assert.equal(parseQwenOcrText({
     choices: [{ message: { content: " Invoice # 100 \nTotal: $120.00 " } }],
   }), "Invoice # 100 \nTotal: $120.00");
@@ -54,7 +54,7 @@ test("prefers Qwen 3.5 post-processed OCR text", () => {
   assert.equal(parseQwenOcrText({
     choices: [{ message: {
       content: "",
-      ocr_result: { processed_text: "Invoice # BD-123\\nTotal: USD 135.00" },
+      ocr_result: { processed_text: "Invoice # BD-123\nTotal: USD 135.00" },
     } }],
   }), "Invoice # BD-123\\nTotal: USD 135.00");
 });
@@ -82,7 +82,7 @@ test("sends a rendered page image to Qwen using OpenAI-compatible chat completio
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
     DOCUMENT_OCR_BASE_URL: "https://workspace.example.com/compatible-mode/v1",
-    DOCUMENT_OCR_MODEL: "qwen-vl-ocr",
+    DOCUMENT_OCR_MODEL: "qwen3.5-ocr",
   }, async () => {
     let requestUrl;
     let requestOptions;
