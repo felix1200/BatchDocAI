@@ -88,7 +88,7 @@ export default function LoginForm() {
     setMessage("");
     try {
       const value = identifier.trim();
-      let signInEmail = value;
+      const signInEmail = value;
       if (!value.includes("@")) {
         const response = await fetch("/api/auth/username-login", {
           method: "POST",
