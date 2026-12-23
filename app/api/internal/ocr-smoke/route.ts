@@ -19,6 +19,7 @@ export async function GET(request: Request) {
 
   const admin = createAdminClient();
   let tempPath: string | null = null;
+  let renderedImageBytes = 0;
   try {
     const { data: file, error: fileError } = await admin.from("document_files")
       .select("id,storage_path,page_count,original_filename")
@@ -29,13 +30,14 @@ export async function GET(request: Request) {
     if (downloadError || !blob || blob.size <= 0 || blob.size > 30 * 1024 * 1024) throw new Error("TEST_PDF_DOWNLOAD_FAILED");
 
     const png = await renderPdfPageToPng(new Uint8Array(await blob.arrayBuffer()), 1);
+    renderedImageBytes = png.length;
     if (!png.length || png.length > 20 * 1024 * 1024) throw new Error("TEST_PNG_SIZE_INVALID");
 
     tempPath = "ocr-tmp/smoke/" + crypto.randomUUID() + ".png";
     const { error: uploadError } = await admin.storage.from("private-documents").upload(
       tempPath, Buffer.from(png), { contentType: "image/png", upsert: false }
     );
-    if (uploadError) throw new Error("TEST_TEMP_UPLOAD_FAILED");
+    if (uploadError) throw new Error("TEST_TEMP_UPLOAD_FAILED_" + uploadError.message);
 
     const { data: signed, error: signedError } = await admin.storage.from("private-documents")
       .createSignedUrl(tempPath, 300);
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       ok: Boolean(text.trim()),
       provider: "qwen-vl-ocr",
-      renderedImageBytes: png.length,
+      renderedImageBytes,
       textChars: text.trim().length,
       hasInvoiceMarker: /invoice|inv\s*#/i.test(text),
       hasAmountMarker: /total|amount|\$|USD/i.test(text),
@@ -56,7 +58,8 @@ export async function GET(request: Request) {
     const message = error instanceof Error ? error.message : "OCR_SMOKE_FAILED";
     return NextResponse.json({
       ok: false,
-      error: message.replace(/[^A-Z0-9_]/gi, "_").slice(0, 140),
+      error: message.replace(/[^A-Z0-9_]/gi, "_").slice(0, 180),
+      renderedImageBytes,
       retryCounterChanged: false,
       creditLedgerChanged: false,
     }, { status: 502 });
