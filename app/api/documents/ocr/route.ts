@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requestQwenOcr } from "@/lib/extraction/ocr";
+import { renderPdfPageToPng } from "@/lib/extraction/pdf-render";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,7 +15,7 @@ type Input = { jobId?: string; fileId?: string };
 
 function safeErrorCode(error: unknown) {
   const message = error instanceof Error ? error.message : "OCR_FAILED";
-  return message.replace(/[^A-Z0-9_]/gi, "_").slice(0, 100) || "OCR_FAILED";
+  return message.replace(/[^A-Z0-9_]/gi, "_").slice(0, 140) || "OCR_FAILED";
 }
 
 export async function POST(request: Request) {
@@ -48,7 +48,6 @@ export async function POST(request: Request) {
     .eq("id", body.fileId).eq("job_id", job.id).eq("user_id", user.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "File not found." }, { status: 404 });
 
-  // The RPC locks the parent job row, serializing OCR startup against deletion/cancellation.
   const lease = await admin.rpc("acquire_document_file_ocr_lease", {
     p_job_id: job.id,
     p_file_id: file.id,
@@ -81,10 +80,8 @@ export async function POST(request: Request) {
       });
     }
 
-    // Qwen returns a document-level OCR result, not a guaranteed page-indexed array.
-    // Send one source page per request so the result can never be assigned to the wrong page.
-    const selected = missing.slice(0, 1);
-    const page = selected[0];
+    // Process one page at a time so OCR output can never be assigned to the wrong page.
+    const page = missing[0];
     activePageIds = [page.id];
 
     const { data: pdfBlob, error: downloadError } = await admin.storage.from("private-documents").download(file.storage_path);
@@ -92,30 +89,30 @@ export async function POST(request: Request) {
       throw new Error("PRIVATE_PDF_DOWNLOAD_FAILED");
     }
 
-    const sourcePdf = await PDFDocument.load(await pdfBlob.arrayBuffer(), { ignoreEncryption: false });
-    if (sourcePdf.getPageCount() !== file.page_count) throw new Error("PDF_PAGE_COUNT_MISMATCH");
-    const singlePagePdf = await PDFDocument.create();
-    const [copiedPage] = await singlePagePdf.copyPages(sourcePdf, [page.page_number - 1]);
-    singlePagePdf.addPage(copiedPage);
-    const pageBytes = await singlePagePdf.save({ useObjectStreams: false });
+    const pdfBytes = new Uint8Array(await pdfBlob.arrayBuffer());
+    const imageBytes = await renderPdfPageToPng(pdfBytes, page.page_number);
+    if (!imageBytes.length || imageBytes.length > 20 * 1024 * 1024) {
+      throw new Error("OCR_PAGE_IMAGE_SIZE_INVALID");
+    }
 
-    const { error: attemptError } = await admin.from("document_pages").update({
-      ocr_attempts: (page.ocr_attempts || 0) + 1,
-      ocr_error_code: null,
-    }).eq("id", page.id);
-    if (attemptError) throw new Error("OCR_ATTEMPT_SAVE_FAILED");
-
-    temporaryOcrPath = "ocr-tmp/" + user.id + "/" + job.id + "/" + file.id + "/" + crypto.randomUUID() + ".pdf";
+    temporaryOcrPath = "ocr-tmp/" + user.id + "/" + job.id + "/" + file.id + "/" + crypto.randomUUID() + ".png";
     const { error: uploadError } = await admin.storage.from("private-documents").upload(
       temporaryOcrPath,
-      Buffer.from(pageBytes),
-      { contentType: "application/pdf", upsert: false },
+      Buffer.from(imageBytes),
+      { contentType: "image/png", upsert: false },
     );
     if (uploadError) throw new Error("OCR_TEMP_UPLOAD_FAILED");
 
     const { data: signed, error: signedUrlError } = await admin.storage.from("private-documents")
       .createSignedUrl(temporaryOcrPath, SIGNED_URL_TTL_SECONDS);
     if (signedUrlError || !signed?.signedUrl) throw new Error("OCR_SIGNED_URL_FAILED");
+
+    // Count only a real provider attempt; local PDF rendering/upload failures do not consume retries.
+    const { error: attemptError } = await admin.from("document_pages").update({
+      ocr_attempts: (page.ocr_attempts || 0) + 1,
+      ocr_error_code: null,
+    }).eq("id", page.id);
+    if (attemptError) throw new Error("OCR_ATTEMPT_SAVE_FAILED");
 
     const recognizedText = await requestQwenOcr(signed.signedUrl);
     const processedAt = new Date().toISOString();
@@ -164,7 +161,7 @@ export async function POST(request: Request) {
         source_page_number: page.page_number,
         completed_pages: completedPages,
         failed_pages: failedPages,
-        provider: "qwen3.5-ocr",
+        provider: "qwen-vl-ocr",
       },
     });
 
