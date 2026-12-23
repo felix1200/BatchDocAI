@@ -9,7 +9,7 @@ export async function GET() {
   const supabaseAdminConfigured = Boolean(process.env.SUPABASE_SECRET_KEY);
   const coreReady = supabaseEnvironmentConfigured && supabaseAdminConfigured;
 
-  const betaMode = process.env.BATCHDOC_BETA_MODE !== "false";
+  const betaMode = process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true";
   const aiCredentialsConfigured = isExtractionProviderConfigured();
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && aiCredentialsConfigured;
   const ocrCredentialsConfigured = isOcrProviderConfigured();
