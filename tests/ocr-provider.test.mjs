@@ -35,47 +35,45 @@ function withOcrEnv(values, run) {
   }
 }
 
-test("reads the Qwen OCR custom result from a Responses API payload", () => {
-  const result = parseQwenOcrText({
-    output: [{
-      type: "message",
-      content: [{
-        type: "custom",
-        ocr_result: " Invoice # 100 \nTotal: $120.00 ",
-      }],
-    }],
-  });
-  assert.equal(result, "Invoice # 100 \nTotal: $120.00");
+test("reads plain text from a Qwen VL OCR chat completion", () => {
+  assert.equal(parseQwenOcrText({
+    choices: [{ message: { content: " Invoice # 100 \nTotal: $120.00 " } }],
+  }), "Invoice # 100 \nTotal: $120.00");
 });
 
-test("supports the standard output_text fallback", () => {
-  assert.equal(parseQwenOcrText({ output_text: " Invoice text " }), "Invoice text");
+test("joins text parts from a multimodal chat completion", () => {
+  assert.equal(parseQwenOcrText({
+    choices: [{ message: { content: [
+      { type: "text", text: "Invoice #100" },
+      { type: "text", text: "Total: USD 75.00" },
+    ] } }],
+  }), "Invoice #100\nTotal: USD 75.00");
 });
 
-test("rejects a response without an OCR result", () => {
-  assert.throws(() => parseQwenOcrText({ output: [] }), /OCR_INVALID_RESPONSE/);
+test("rejects a response without OCR text", () => {
+  assert.throws(() => parseQwenOcrText({ choices: [] }), /OCR_INVALID_RESPONSE/);
 });
 
-test("builds the regional Responses endpoint and defaults the model", async () => {
+test("builds the Virginia chat-completions endpoint and defaults to qwen-vl-ocr", async () => {
   await withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
-    DOCUMENT_OCR_BASE_URL: "https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/",
+    DOCUMENT_OCR_BASE_URL: "https://workspace.us-east-1.maas.aliyuncs.com/compatible-mode/v1/",
   }, () => {
     assert.deepEqual(getOcrConfiguration(), {
       apiKey: "test-key",
-      endpoint: "https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/responses",
-      model: "qwen3.5-ocr",
+      endpoint: "https://workspace.us-east-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+      model: "qwen-vl-ocr",
     });
   });
 });
 
-test("sends a one-page PDF URL to Qwen using the Responses API", async () => {
+test("sends a rendered page image to Qwen using OpenAI-compatible chat completions", async () => {
   await withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
     DOCUMENT_OCR_BASE_URL: "https://workspace.example.com/compatible-mode/v1",
-    DOCUMENT_OCR_MODEL: "qwen3.5-ocr",
+    DOCUMENT_OCR_MODEL: "qwen-vl-ocr",
   }, async () => {
     let requestUrl;
     let requestOptions;
@@ -83,23 +81,22 @@ test("sends a one-page PDF URL to Qwen using the Responses API", async () => {
       requestUrl = url;
       requestOptions = options;
       return new Response(JSON.stringify({
-        output: [{ content: [{ type: "custom", ocr_result: "Invoice 123\nTotal USD 75.00" }] }],
+        choices: [{ message: { content: "Invoice 123\nTotal USD 75.00" } }],
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     };
 
-    const text = await requestQwenOcr("https://storage.example.com/signed/one-page.pdf?token=temporary", fetchMock);
+    const text = await requestQwenOcr("https://storage.example.com/signed/one-page.png?token=temporary", fetchMock);
     assert.equal(text, "Invoice 123\nTotal USD 75.00");
-    assert.equal(requestUrl, "https://workspace.example.com/compatible-mode/v1/responses");
+    assert.equal(requestUrl, "https://workspace.example.com/compatible-mode/v1/chat/completions");
     assert.equal(requestOptions.method, "POST");
     assert.equal(requestOptions.headers.Authorization, "Bearer test-key");
     const body = JSON.parse(requestOptions.body);
-    assert.equal(body.model, "qwen3.5-ocr");
-    assert.equal(body.ocr_options.task, "document_parsing");
-    assert.equal(body.input[0].content[0].file_url, "https://storage.example.com/signed/one-page.pdf?token=temporary");
+    assert.equal(body.model, "qwen-vl-ocr");
+    assert.equal(body.messages[0].content[1].image_url.url, "https://storage.example.com/signed/one-page.png?token=temporary");
   });
 });
 
-test("rejects non-HTTPS OCR endpoints and file URLs", async () => {
+test("rejects non-HTTPS OCR endpoints and image URLs", async () => {
   withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
@@ -114,10 +111,10 @@ test("rejects non-HTTPS OCR endpoints and file URLs", async () => {
     DOCUMENT_OCR_BASE_URL: "https://workspace.example.com/v1",
   }, async () => {
     await assert.rejects(
-      requestQwenOcr("http://storage.example.com/file.pdf", async () => {
+      requestQwenOcr("http://storage.example.com/file.png", async () => {
         throw new Error("fetch should not be called");
       }),
-      /OCR_FILE_URL_MUST_USE_HTTPS/,
+      /OCR_IMAGE_URL_MUST_USE_HTTPS/,
     );
   });
 });
@@ -129,7 +126,7 @@ test("surfaces provider HTTP failures without exposing response bodies", async (
     DOCUMENT_OCR_BASE_URL: "https://workspace.example.com/v1",
   }, async () => {
     await assert.rejects(
-      requestQwenOcr("https://storage.example.com/file.pdf", async () => new Response("private provider detail", { status: 429 })),
+      requestQwenOcr("https://storage.example.com/file.png", async () => new Response("private provider detail", { status: 429 })),
       /OCR_PROVIDER_HTTP_429/,
     );
   });
