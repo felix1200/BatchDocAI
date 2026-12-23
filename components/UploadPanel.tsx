@@ -76,6 +76,6 @@ export default function UploadPanel() {
     <div className="actions"><button className="button" type="button" disabled={busy || !files.length} onClick={upload}>{busy ? "Working…" : "Upload PDFs"}</button></div>
     {message && <p className="notice" role="status">{message}</p>}
     {result?.error && <p role="alert" className="notice">{result.error}</p>}
-    {result?.jobId && <p role="status" className="notice">Upload complete: {result.totalFiles} files, {result.totalPages} pages. Estimated credits: {result.estimatedCredits}. Job {result.jobId.slice(0,8)}. Processing is not started and credits have not been charged.</p>}
+    {result?.jobId && <p role="status" className="notice">Upload complete: {result.totalFiles} files, {result.totalPages} pages. Estimated credits: {result.estimatedCredits}. Job {result.jobId.slice(0,8)}. Automatic processing will start on the batch details page. No credits have been charged yet.</p>}
   </section>;
 }
