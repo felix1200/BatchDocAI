@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderPdfPageToPng } from "@/lib/extraction/pdf-render";
 import { requestQwenOcr } from "@/lib/extraction/ocr";
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   const supplied = new URL(request.url).searchParams.get("token") || "";
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
-  if (!expected || a.length !== b.length || !require("node:crypto").timingSafeEqual(a, b)) {
+  if (!expected || a.length !== b.length || !timingSafeEqual(a, b)) {
     return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
   }
 
@@ -46,8 +47,8 @@ export async function GET(request: Request) {
       provider: "qwen-vl-ocr",
       renderedImageBytes: png.length,
       textChars: text.trim().length,
-      hasInvoiceMarker: /invoice|inv\\s*#/i.test(text),
-      hasAmountMarker: /total|amount|\\$|USD/i.test(text),
+      hasInvoiceMarker: /invoice|inv\s*#/i.test(text),
+      hasAmountMarker: /total|amount|\$|USD/i.test(text),
       retryCounterChanged: false,
       creditLedgerChanged: false,
     });
