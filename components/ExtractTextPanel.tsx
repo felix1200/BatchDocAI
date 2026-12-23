@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type PageInput = {
@@ -16,7 +16,7 @@ type FileInput = {
   page_count: number;
   document_pages: PageInput[];
 };
-type Props = { jobId: string; files: FileInput[]; ocrEnabled: boolean; storageReady: boolean };
+type Props = { jobId: string; files: FileInput[]; ocrEnabled: boolean; aiEnabled: boolean; storageReady: boolean };
 
 function chunks<T>(items: T[], size: number) {
   const result: T[][] = [];
@@ -24,7 +24,7 @@ function chunks<T>(items: T[], size: number) {
   return result;
 }
 
-export default function ExtractTextPanel({ jobId, files, ocrEnabled, storageReady }: Props) {
+export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, storageReady }: Props) {\n  const autoStarted = useRef(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -147,6 +147,77 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled, storageRead
       setBusy(false);
     }
   }
+
+
+  async function autoProcess() {
+    if (autoStarted.current || busy || !storageReady) return;
+    autoStarted.current = true;
+    setBusy(true);
+    setError("");
+    setFailedItems([]);
+    try {
+      for (const file of files) {
+        const pending = (file.document_pages || []).filter(page => page.status !== "completed")
+          .map(page => page.page_number).sort((a,b) => a-b);
+        for (const pageChunk of chunks(pending, 10)) {
+          setProgress("Automatic processing · extracting text from " + file.original_filename + " · pages " + pageChunk.join(", "));
+          const response = await fetch("/api/documents/extract-text", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ jobId, fileId: file.id, pageNumbers: pageChunk }),
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "PDF text extraction failed.");
+        }
+      }
+      if (ocrEnabled) {
+        for (const file of files) {
+          let done = false;
+          let calls = 0;
+          while (!done && calls < 100) {
+            calls++;
+            setProgress("Automatic OCR · " + file.original_filename + " · request " + calls);
+            const response = await fetch("/api/documents/ocr", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ jobId, fileId: file.id }),
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || "Scanned-page OCR failed.");
+            if (result.failedPages > 0 || result.blockedPages > 0) throw new Error(file.original_filename + ": " + (result.message || "Some scanned pages need manual review."));
+            done = Boolean(result.done);
+          }
+          if (!done) throw new Error("OCR paused after 100 requests. Refresh and select Run OCR to continue.");
+        }
+      }
+      if (!aiEnabled) throw new Error("Text preparation is complete, but AI extraction is not configured. Please contact support.");
+      for (let call = 1; call <= 25; call++) {
+        setProgress("Automatic AI extraction · step " + call);
+        const response = await fetch("/api/documents/ai-process", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ jobId }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "AI extraction failed.");
+        if (result.done) {
+          setProgress("Automatic processing complete · " + result.completedPages + " pages completed · " + result.failedPages + " failed.");
+          router.refresh();
+          return;
+        }
+        setProgress("AI extraction · " + result.completedPages + " completed · " + result.pendingPages + " remaining");
+      }
+      setProgress("Text and OCR preparation completed. AI processing is safely paused; refresh and select Continue AI extraction.");
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Automatic processing failed.";
+      setError(reason + " You can retry the relevant stage below; completed pages will be skipped.");
+      setProgress("Automatic processing paused.");
+    } finally {
+      setBusy(false);
+      router.refresh();
+    }
+  }
+
+  useEffect(() => {
+    if (!autoStarted.current && storageReady) void autoProcess();
+  }, [jobId]);
 
   return <section className="panel">
     <h2>PDF text extraction & OCR</h2>
