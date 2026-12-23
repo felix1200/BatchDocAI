@@ -22,7 +22,7 @@ export default function TermsPage() {
       <h2>4. AI output and human review</h2>
       <p>AI and OCR outputs can be incomplete, inaccurate, or misleading. They are suggestions, not legal, tax, accounting, financial, or professional advice. You must verify every field against the original document before relying on it.</p>
       <h2>5. Free beta access</h2>
-      <p>During the free beta, each account may use its first 2 successfully AI-processed PDF pages at no charge. This is a one-time account-level allowance, not a recurring daily allowance. Payments and additional paid processing are disabled during the beta. Failed or unprocessed pages do not count as successfully processed free pages. OCR and selectable-text preparation do not consume the two-page AI allowance.</p>
+      <p>During the free beta, each account may use its first 10 successfully AI-processed PDF pages at no charge. This is a one-time account-level allowance, not a recurring daily allowance. Payments and additional paid processing are disabled during the beta. Failed or unprocessed pages do not count as successfully processed free pages. OCR and selectable-text preparation do not consume the ten-page AI allowance.</p>
       <h2>6. Availability and limits</h2>
       <p>We may apply file-size, page-count, batch-size, request, and fair-use limits to protect service reliability. We do not guarantee uninterrupted or error-free operation. The beta may be changed, suspended, or ended at any time.</p>
       <h2>7. Suspension and termination</h2>
