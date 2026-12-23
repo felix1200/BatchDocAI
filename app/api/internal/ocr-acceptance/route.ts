@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createCanvas } from "@napi-rs/canvas";
+import sharp from "sharp";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOcrConfiguration } from "@/lib/extraction/ocr";
 
@@ -15,24 +15,24 @@ export async function POST(request: Request) {
   if (process.env.DOCUMENT_OCR_ENABLED !== "true") {
     return NextResponse.json({ error: "OCR disabled" }, { status: 503 });
   }
-  const canvas = createCanvas(1400, 900);
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1400, 900);
-  ctx.fillStyle = "#111111";
-  ctx.font = "bold 54px Arial"; ctx.fillText("BATCHDOC OCR ACCEPTANCE TEST", 90, 130);
-  ctx.font = "32px Arial";
-  ctx.fillText("INVOICE", 90, 230);
-  ctx.fillText("Invoice Number: BD-OCR-2026-1223", 90, 320);
-  ctx.fillText("Invoice Date: 2026-12-23", 90, 390);
-  ctx.fillText("Currency: USD", 90, 460);
-  ctx.fillText("Subtotal: 125.00", 90, 530);
-  ctx.fillText("Tax: 10.00", 90, 600);
-  ctx.font = "bold 38px Arial"; ctx.fillText("TOTAL DUE: USD 135.00", 90, 700);
-  const image = await canvas.encode("png");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
+    <rect width="1600" height="1100" fill="#ffffff"/>
+    <g fill="#111111" font-family="Arial, Helvetica, sans-serif">
+      <text x="100" y="150" font-size="58" font-weight="700">BATCHDOC OCR ACCEPTANCE TEST</text>
+      <text x="100" y="270" font-size="46" font-weight="700">INVOICE</text>
+      <text x="100" y="390" font-size="42">Invoice Number: BD-OCR-2026-1223</text>
+      <text x="100" y="485" font-size="42">Invoice Date: 2026-12-23</text>
+      <text x="100" y="580" font-size="42">Currency: USD</text>
+      <text x="100" y="675" font-size="42">Subtotal: 125.00</text>
+      <text x="100" y="770" font-size="42">Tax: 10.00</text>
+      <text x="100" y="900" font-size="54" font-weight="700">TOTAL DUE: USD 135.00</text>
+    </g>
+  </svg>`;
+  const image = await sharp(Buffer.from(svg)).png().toBuffer();
   const admin = createAdminClient();
   const path = "ocr-tmp/acceptance/" + crypto.randomUUID() + ".png";
   try {
-    const { error: uploadError } = await admin.storage.from("private-documents").upload(path, Buffer.from(image), { contentType: "image/png", upsert: false });
+    const { error: uploadError } = await admin.storage.from("private-documents").upload(path, image, { contentType: "image/png", upsert: false });
     if (uploadError) throw new Error("TEMP_IMAGE_UPLOAD_FAILED");
     const { data, error: signError } = await admin.storage.from("private-documents").createSignedUrl(path, 240);
     if (signError || !data?.signedUrl) throw new Error("TEMP_IMAGE_SIGNING_FAILED");
