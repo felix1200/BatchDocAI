@@ -15,7 +15,7 @@ export async function renderPdfPageToPng(pdfBytes: Uint8Array, pageNumber: numbe
     stopAtErrors: true,
   });
 
-  let page: Awaited<ReturnType<Awaited<ReturnType<typeof loadingTask.promise>["getPage"]>>> | null = null;
+  let page: Awaited<ReturnType<Awaited<typeof loadingTask.promise>["getPage"]>> | null = null;
   try {
     const pdf = await loadingTask.promise;
     if (pageNumber > pdf.numPages) throw new Error("PDF_PAGE_NUMBER_OUT_OF_RANGE");
