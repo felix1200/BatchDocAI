@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -103,6 +102,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The stored PDF is outside the allowed size limit." }, { status: 422 });
   }
 
+  // pdfjs-dist's legacy build touches browser DOM globals at module load.
+  // Text extraction does not render pages, so minimal stubs are sufficient in Node.
+  const runtime = globalThis as typeof globalThis & {
+    DOMMatrix?: new (...args: never[]) => object;
+    ImageData?: new (...args: never[]) => object;
+    Path2D?: new (...args: never[]) => object;
+  };
+  runtime.DOMMatrix ??= class DOMMatrixStub {};
+  runtime.ImageData ??= class ImageDataStub {};
+  runtime.Path2D ??= class Path2DStub {};
+
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = getDocument({
     data: new Uint8Array(await pdfBlob.arrayBuffer()),
     useSystemFonts: true,
@@ -169,7 +180,8 @@ export async function POST(request: Request) {
         ? "Some pages contain no selectable text. They may be scanned images and need OCR."
         : "Text extraction completed for this page range.",
     });
-  } catch {
+  } catch (error) {
+    console.error("[pdf-text-extraction] PDF load failed", error);
     await markPagesFailed(admin, file.id, pageNumbers);
     return NextResponse.json({
       error: "This PDF could not be parsed for text. The file may be damaged or use unsupported encoding.",
