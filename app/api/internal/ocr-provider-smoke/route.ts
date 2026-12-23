@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import sharp from "sharp";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { renderPdfPageToPng } from "@/lib/extraction/pdf-render";
 import { requestQwenOcr } from "@/lib/extraction/ocr";
 
 export const runtime = "nodejs";
@@ -19,37 +21,40 @@ async function runSmoke(request: Request) {
     return NextResponse.json({ error: "OCR is disabled." }, { status: 503 });
   }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000">
-    <rect width="1600" height="1000" fill="#ffffff"/>
-    <g fill="#000000" font-family="DejaVu Sans, Arial, sans-serif">
-      <text x="90" y="150" font-size="64" font-weight="bold">OCR PROVIDER SMOKE TEST</text>
-      <text x="90" y="300" font-size="42">Invoice Number: SMOKE-2026-1223</text>
-      <text x="90" y="390" font-size="42">Invoice Date: 2026-12-23</text>
-      <text x="90" y="480" font-size="42">Currency: USD</text>
-      <text x="90" y="570" font-size="42">Subtotal: 125.00</text>
-      <text x="90" y="660" font-size="42">Tax: 10.00</text>
-      <text x="90" y="790" font-size="48" font-weight="bold">Total Due: USD 135.00</text>
-    </g>
-  </svg>`;
-  const imageBytes = await sharp(Buffer.from(svg)).png().toBuffer();
-  const { data: pixels, info } = await sharp(imageBytes).raw().toBuffer({ resolveWithObject: true });
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const black = rgb(0, 0, 0);
+  page.drawText("OCR PROVIDER SMOKE TEST", { x: 42, y: 710, size: 24, font: bold, color: black });
+  page.drawText("Invoice Number: SMOKE-2026-1223", { x: 42, y: 620, size: 18, font: regular, color: black });
+  page.drawText("Invoice Date: 2026-12-23", { x: 42, y: 560, size: 18, font: regular, color: black });
+  page.drawText("Currency: USD", { x: 42, y: 500, size: 18, font: regular, color: black });
+  page.drawText("Subtotal: 125.00", { x: 42, y: 440, size: 18, font: regular, color: black });
+  page.drawText("Tax: 10.00", { x: 42, y: 380, size: 18, font: regular, color: black });
+  page.drawText("Total Due: USD 135.00", { x: 42, y: 300, size: 22, font: bold, color: black });
+
+  const pdfBytes = await pdf.save();
+  const imageBytes = await renderPdfPageToPng(new Uint8Array(pdfBytes), 1);
+  const { data: pixels, info } = await sharp(Buffer.from(imageBytes)).raw().toBuffer({ resolveWithObject: true });
   let darkPixelCount = 0;
   for (let i = 0; i < pixels.length; i += info.channels) {
     if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80) darkPixelCount++;
   }
   if (darkPixelCount < 1000) {
-    return NextResponse.json({ ok: false, error: "SMOKE_IMAGE_RENDERED_BLANK", imageBytes: imageBytes.length, darkPixelCount }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "SMOKE_PDF_RENDERED_BLANK", imageBytes: imageBytes.length, darkPixelCount }, { status: 500 });
   }
 
   try {
-    const dataUrl = "data:image/png;base64," + imageBytes.toString("base64");
+    const dataUrl = "data:image/png;base64," + Buffer.from(imageBytes).toString("base64");
     const recognizedText = await requestQwenOcr(dataUrl);
     const normalized = recognizedText.replace(/\\s+/g, " ").trim();
     const required = ["SMOKE-2026-1223", "125.00", "135.00"];
     const checks = Object.fromEntries(required.map(value => [value, normalized.includes(value)]));
     return NextResponse.json({
       ok: Object.values(checks).every(Boolean),
-      transport: "base64-data-url",
+      transport: "pdfjs-rendered-png-base64",
+      pdfBytes: pdfBytes.length,
       imageBytes: imageBytes.length,
       darkPixelCount,
       model: process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr",
@@ -59,7 +64,7 @@ async function runSmoke(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "OCR_SMOKE_FAILED";
-    return NextResponse.json({ ok: false, transport: "base64-data-url", imageBytes: imageBytes.length, darkPixelCount, error: message.replace(/[^A-Z0-9_-]/gi, "_").slice(0, 220) }, { status: 502 });
+    return NextResponse.json({ ok: false, transport: "pdfjs-rendered-png-base64", imageBytes: imageBytes.length, darkPixelCount, error: message.replace(/[^A-Z0-9_-]/gi, "_").slice(0, 220) }, { status: 502 });
   }
 }
 
