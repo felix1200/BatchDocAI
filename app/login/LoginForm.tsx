@@ -217,6 +217,13 @@ export default function LoginForm() {
     {providerCheckComplete && enabledProviders.length === 0 && <p className="muted auth-hint">Social sign-in is not currently enabled for this project.</p>}
 
     {mode === "signin" ? <>
+      <div className="auth-divider"><span>email magic link</span></div>
+      <form onSubmit={sendMagicLink}>
+        <label className="field" htmlFor="magic-email">Email address</label>
+        <input className="input" id="magic-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
+        <button className="button submit button-outline" type="submit" disabled={busy || emailCooldown > 0}>{emailCooldown > 0 ? `Please wait (${emailCooldown}s)` : busy ? "Sending link…" : "Continue with email link"}</button>
+      </form>
+      <div className="auth-divider"><span>or use username and password</span></div>
       <form onSubmit={passwordSignIn}>
         <label className="field" htmlFor="login-identifier">Email or username</label>
         <input className="input" id="login-identifier" autoComplete="username" required value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="you@company.com or username" />
@@ -225,28 +232,25 @@ export default function LoginForm() {
           <input className="input" id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" />
           <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Hide" : "Show"}</button>
         </div>
-        <button className="button submit" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+        <button className="button submit" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in with password"}</button>
         <button className="text-action" type="button" disabled={busy} onClick={resetPassword}>Forgot password?</button>
       </form>
-      <div className="auth-divider"><span>passwordless option</span></div>
-      <form onSubmit={sendMagicLink}>
-        <label className="field" htmlFor="magic-email">Email address</label>
-        <input className="input" id="magic-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
-        <button className="button submit button-outline" type="submit" disabled={busy || emailCooldown > 0}>{emailCooldown > 0 ? `Please wait (${emailCooldown}s)` : busy ? "Sending link…" : "Continue with email link"}</button>
+    </> : <>
+      <div className="auth-divider"><span>create an account</span></div>
+      <form onSubmit={signUp}>
+        <label className="field" htmlFor="signup-username">Username</label>
+        <input className="input" id="signup-username" autoComplete="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" value={username} onChange={event => setUsername(event.target.value)} placeholder="Choose a username" />
+        <p className="auth-field-hint">3–24 letters, numbers, or underscores. You can use it to sign in.</p>
+        <label className="field" htmlFor="signup-email">Email address</label>
+        <input className="input" id="signup-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
+        <label className="field" htmlFor="signup-password">Password</label>
+        <input className="input" id="signup-password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" />
+        <label className="field" htmlFor="signup-confirm">Confirm password</label>
+        <input className="input" id="signup-confirm" type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Enter your password again" />
+        <button className="button submit" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
+        <p className="auth-field-hint">We’ll send a verification link to your email before your first password sign-in.</p>
       </form>
-    </> : <form onSubmit={signUp}>
-      <label className="field" htmlFor="signup-username">Username</label>
-      <input className="input" id="signup-username" autoComplete="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" value={username} onChange={event => setUsername(event.target.value)} placeholder="Choose a username" />
-      <p className="auth-field-hint">3–24 letters, numbers, or underscores. You can use it to sign in.</p>
-      <label className="field" htmlFor="signup-email">Email address</label>
-      <input className="input" id="signup-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
-      <label className="field" htmlFor="signup-password">Password</label>
-      <input className="input" id="signup-password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" />
-      <label className="field" htmlFor="signup-confirm">Confirm password</label>
-      <input className="input" id="signup-confirm" type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Enter your password again" />
-      <button className="button submit" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
-      <p className="auth-field-hint">We’ll send a verification link to your email before your first password sign-in.</p>
-    </form>}
+    </>}
     {message && <p className="notice auth-message" role="status">{message}</p>}
   </>;
 }
