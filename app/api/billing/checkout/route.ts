@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  if (process.env.BATCHDOC_BETA_MODE !== "false") {
+  if (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true") {
     return NextResponse.json({ error: "Payments are disabled during the free beta." }, { status: 410 });
   }
 
