@@ -46,8 +46,7 @@ export async function POST(request: Request) {
         temperature: 0,
         max_tokens: 8192,
         messages: [{ role: "user", content: [
-          { type: "text", text: "Perform OCR on this scanned business document page. Transcribe all readable text exactly. Return only the recognized text." },
-          { type: "image_url", image_url: { url: data.signedUrl } },
+          { type: "image_url", image_url: { url: data.signedUrl }, min_pixels: 3072, max_pixels: 8388608 },
         ] }],
       }),
       signal: AbortSignal.timeout(50000),
