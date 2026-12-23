@@ -14,9 +14,9 @@ export async function GET() {
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && aiCredentialsConfigured;
   const ocrCredentialsConfigured = isOcrProviderConfigured();
   const ocrEnabled = process.env.DOCUMENT_OCR_ENABLED === "true" && ocrCredentialsConfigured;
-  const legalEntity = process.env.LEGAL_ENTITY_NAME || "YuMuFeng";
-  const businessAddress = process.env.BUSINESS_ADDRESS || "SANDUN HANGZHOU ZHEJIANG";
-  const supportEmail = process.env.SUPPORT_EMAIL || "yumufeng1219@gmail.com";
+  const legalEntity = process.env.LEGAL_ENTITY_NAME;
+  const businessAddress = process.env.BUSINESS_ADDRESS;
+  const supportEmail = process.env.SUPPORT_EMAIL;
   const legalContactConfigured = Boolean(legalEntity && businessAddress && supportEmail);
   const processingReady = coreReady && aiEnabled && ocrEnabled && legalContactConfigured;
   const launchReady = betaMode && processingReady;
