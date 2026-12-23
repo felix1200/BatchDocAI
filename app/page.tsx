@@ -9,14 +9,14 @@ export default function HomePage() {
     <main>
       <section className="hero">
         <div>
-          <div className="eyebrow">Batch PDF data extraction · Free beta</div>
+          <div className="eyebrow">Batch PDF data extraction · Free to use</div>
           <h1>Turn document piles into structured business data.</h1>
           <p>BatchDoc AI helps teams process commercial invoices, business contracts, and purchase orders in batches. Extract PDF text, recognize scanned pages with OCR, review AI field suggestions against source-page evidence, and export structured results.</p>
           <div className="actions">
-            <a className="button" href="/login">Try the free beta</a>
-            <a className="secondary" href="/pricing">Beta details</a>
+            <a className="button" href="/login">Start for free</a>
+            <a className="secondary" href="/pricing">Free usage details</a>
           </div>
-          <p className="notice">The beta includes the first 10 successfully AI-processed PDF pages per account at no charge. This is a one-time account allowance. Payments are not enabled. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
+          <p className="notice">You can currently use BatchDoc AI for free. Each account includes 10 successfully AI-processed PDF pages at no charge. No payment is required at this time. We may introduce paid plans as the service grows and will communicate any pricing changes before charging users. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
         </div>
         <div className="preview">
           <div className="preview-top"><strong>EXAMPLE DATA FORMAT</strong><span>Illustrative only</span></div>
