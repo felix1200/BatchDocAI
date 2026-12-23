@@ -35,6 +35,11 @@ async function runSmoke(request: Request) {
   ctx.font = "bold 48px Arial";
   ctx.fillText("Total Due: USD 135.00", 90, 790);
 
+  const pixels = ctx.getImageData(0, 0, 1600, 1000).data;
+  let darkPixelCount = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80) darkPixelCount++;
+  }
   const imageBytes = await canvas.encode("png");
   const dataUrl = "data:image/png;base64," + Buffer.from(imageBytes).toString("base64");
   try {
@@ -45,7 +50,7 @@ async function runSmoke(request: Request) {
     return NextResponse.json({
       ok: Object.values(checks).every(Boolean),
       transport: "base64-data-url",
-      imageBytes: imageBytes.length,
+      imageBytes: imageBytes.length,\n      darkPixelCount,
       model: process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr",
       recognizedCharacters: recognizedText.length,
       checks,
