@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
 import sharp from "sharp";
 import { PDFDocument } from "pdf-lib";
 import { renderPdfPageToPng } from "@/lib/extraction/pdf-render";
@@ -40,56 +41,54 @@ const glyphs: Record<string, string[]> = {
 
 function bitmapSvg(lines: string[]) {
   const scale = 7, advance = 6 * scale, lineHeight = 130;
-  const width = 1600, height = 1000;
   const rects: string[] = [];
   lines.forEach((line, lineIndex) => {
     [...line].forEach((char, charIndex) => {
-      const pattern = glyphs[char] || glyphs[" "];
+      const pattern = glyphs[char];
       if (!pattern) return;
       pattern.forEach((row, y) => [...row].forEach((bit, x) => {
         if (bit === "1") rects.push(`<rect x="${70 + charIndex * advance + x * scale}" y="${70 + lineIndex * lineHeight + y * scale}" width="${scale}" height="${scale}"/>`);
       }));
     });
   });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="white"/><g fill="black">${rects.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="100%" height="100%" fill="white"/><g fill="black">${rects.join("")}</g></svg>`;
 }
 
 async function runSmoke(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: "Not found." }, { status: 404 });
   if (process.env.DOCUMENT_OCR_ENABLED !== "true") return NextResponse.json({ error: "OCR is disabled." }, { status: 503 });
 
-  const lines = [
-    "INVOICE SMOKE TEST",
-    "NUMBER SMOKE-2026-1223",
-    "DATE 2026-12-23",
-    "CURRENCY USD",
-    "SUBTOTAL 125.00",
-    "TAX 10.00",
-    "TOTAL DUE USD 135.00",
-  ];
-  const bitmapPng = await sharp(Buffer.from(bitmapSvg(lines))).png().toBuffer();
-  const pdf = await PDFDocument.create();
-  const embeddedImage = await pdf.embedPng(bitmapPng);
-  const page = pdf.addPage([800, 500]);
-  page.drawImage(embeddedImage, { x: 0, y: 0, width: 800, height: 500 });
-  const pdfBytes = await pdf.save();
-  const imageBytes = await renderPdfPageToPng(new Uint8Array(pdfBytes), 1);
-  const { data: pixels, info } = await sharp(Buffer.from(imageBytes)).raw().toBuffer({ resolveWithObject: true });
-  let darkPixelCount = 0;
-  for (let i = 0; i < pixels.length; i += info.channels) {
-    if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80) darkPixelCount++;
-  }
-  if (darkPixelCount < 1000) return NextResponse.json({ ok: false, error: "SMOKE_PDF_RENDERED_BLANK", imageBytes: imageBytes.length, darkPixelCount }, { status: 500 });
-
+  let admin;
+  try { admin = createAdminClient(); } catch { return NextResponse.json({ error: "Storage unavailable." }, { status: 503 }); }
+  const objectPath = "ocr-tmp/provider-smoke/" + crypto.randomUUID() + ".png";
   try {
-    const dataUrl = "data:image/png;base64," + Buffer.from(imageBytes).toString("base64");
-    const recognizedText = await requestQwenOcr(dataUrl);
+    const lines = ["INVOICE SMOKE TEST","NUMBER SMOKE-2026-1223","DATE 2026-12-23","CURRENCY USD","SUBTOTAL 125.00","TAX 10.00","TOTAL DUE USD 135.00"];
+    const bitmapPng = await sharp(Buffer.from(bitmapSvg(lines))).png().toBuffer();
+    const pdf = await PDFDocument.create();
+    const embeddedImage = await pdf.embedPng(bitmapPng);
+    const page = pdf.addPage([800, 500]);
+    page.drawImage(embeddedImage, { x: 0, y: 0, width: 800, height: 500 });
+    const pdfBytes = await pdf.save();
+    const imageBytes = await renderPdfPageToPng(new Uint8Array(pdfBytes), 1);
+    const { data: pixels, info } = await sharp(Buffer.from(imageBytes)).raw().toBuffer({ resolveWithObject: true });
+    let darkPixelCount = 0;
+    for (let i = 0; i < pixels.length; i += info.channels) {
+      if (pixels[i] < 80 && pixels[i + 1] < 80 && pixels[i + 2] < 80) darkPixelCount++;
+    }
+    if (darkPixelCount < 1000) return NextResponse.json({ ok: false, error: "SMOKE_PDF_RENDERED_BLANK", imageBytes: imageBytes.length, darkPixelCount }, { status: 500 });
+
+    const { error: uploadError } = await admin.storage.from("private-documents").upload(objectPath, Buffer.from(imageBytes), { contentType: "image/png", upsert: false });
+    if (uploadError) throw new Error("SMOKE_TEMP_UPLOAD_FAILED");
+    const { data: signed, error: signedError } = await admin.storage.from("private-documents").createSignedUrl(objectPath, 120);
+    if (signedError || !signed?.signedUrl) throw new Error("SMOKE_SIGNED_URL_FAILED");
+
+    const recognizedText = await requestQwenOcr(signed.signedUrl);
     const normalized = recognizedText.replace(/\\s+/g, " ").trim();
     const required = ["SMOKE-2026-1223", "125.00", "135.00"];
     const checks = Object.fromEntries(required.map(value => [value, normalized.includes(value)]));
     return NextResponse.json({
       ok: Object.values(checks).every(Boolean),
-      transport: "pdfjs-rendered-image-pdf-to-png-base64",
+      transport: "supabase-signed-url",
       pdfBytes: pdfBytes.length, imageBytes: imageBytes.length, darkPixelCount,
       model: process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr",
       recognizedCharacters: recognizedText.length, checks,
@@ -97,7 +96,9 @@ async function runSmoke(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "OCR_SMOKE_FAILED";
-    return NextResponse.json({ ok: false, transport: "pdfjs-rendered-image-pdf-to-png-base64", imageBytes: imageBytes.length, darkPixelCount, error: message.replace(/[^A-Z0-9_-]/gi, "_").slice(0, 220) }, { status: 502 });
+    return NextResponse.json({ ok: false, transport: "supabase-signed-url", error: message.replace(/[^A-Z0-9_-]/gi, "_").slice(0, 220) }, { status: 502 });
+  } finally {
+    await admin.storage.from("private-documents").remove([objectPath]).catch(() => undefined);
   }
 }
 
