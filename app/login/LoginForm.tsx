@@ -27,7 +27,14 @@ export default function LoginForm() {
   const [providerCheckComplete, setProviderCheckComplete] = useState(false);
   const [email,setEmail] = useState("");
   const [message,setMessage] = useState("");
-  const [busy,setBusy] = useState(false);\n  const [emailCooldown, setEmailCooldown] = useState(0);\n\n  useEffect(() => {\n    if (emailCooldown <= 0) return;\n    const timer = window.setTimeout(() => setEmailCooldown(value => Math.max(0, value - 1)), 1000);\n    return () => window.clearTimeout(timer);\n  }, [emailCooldown]);
+  const [busy,setBusy] = useState(false);
+  const [emailCooldown, setEmailCooldown] = useState(0);
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timer = window.setTimeout(() => setEmailCooldown(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [emailCooldown]);
 
   useEffect(() => {
     let active = true;
@@ -41,7 +48,7 @@ export default function LoginForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true); setMessage("");
+    setBusy(true); setEmailCooldown(10); setMessage("");
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
