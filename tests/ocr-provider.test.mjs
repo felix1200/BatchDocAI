@@ -56,7 +56,7 @@ test("prefers Qwen 3.5 post-processed OCR text", () => {
       content: "",
       ocr_result: { processed_text: "Invoice # BD-123\nTotal: USD 135.00" },
     } }],
-  }), "Invoice # BD-123\\nTotal: USD 135.00");
+  }), "Invoice # BD-123\nTotal: USD 135.00");
 });
 
 test("rejects a response without OCR text", () => {
