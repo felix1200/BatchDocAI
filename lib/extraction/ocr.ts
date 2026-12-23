@@ -2,30 +2,26 @@ export function parseQwenOcrText(payload: unknown): string {
   if (!payload || typeof payload !== "object") throw new Error("OCR_INVALID_RESPONSE");
 
   const response = payload as {
-    output?: unknown;
-    output_text?: unknown;
+    choices?: Array<{ message?: { content?: unknown } }>;
   };
+  const content = response.choices?.[0]?.message?.content;
 
-  let fallbackText: string | null = null;
-  if (Array.isArray(response.output)) {
-    for (const item of response.output) {
-      if (!item || typeof item !== "object") continue;
-      const content = (item as { content?: unknown }).content;
-      if (!Array.isArray(content)) continue;
-      for (const part of content) {
-        if (!part || typeof part !== "object") continue;
-        const entry = part as { ocr_result?: unknown; text?: unknown };
-        if (typeof entry.ocr_result === "string") return entry.ocr_result.trim();
-        if (entry.ocr_result && typeof entry.ocr_result === "object") {
-          return JSON.stringify(entry.ocr_result);
-        }
-        if (fallbackText === null && typeof entry.text === "string") fallbackText = entry.text.trim();
-      }
-    }
+  if (typeof content === "string" && content.trim()) return content.trim();
+  if (Array.isArray(content)) {
+    const text = content
+      .map(part => {
+        if (!part || typeof part !== "object") return "";
+        const item = part as { text?: unknown; content?: unknown };
+        if (typeof item.text === "string") return item.text;
+        if (typeof item.content === "string") return item.content;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+    if (text) return text;
   }
 
-  if (fallbackText !== null) return fallbackText;
-  if (typeof response.output_text === "string") return response.output_text.trim();
   throw new Error("OCR_INVALID_RESPONSE");
 }
 
@@ -34,12 +30,14 @@ export function getOcrConfiguration() {
   if (!enabled) return null;
 
   const apiKey = process.env.DOCUMENT_OCR_API_KEY;
-  const configuredEndpoint = process.env.DOCUMENT_OCR_BASE_URL;
-  const model = process.env.DOCUMENT_OCR_MODEL || "qwen3.5-ocr";
-  if (!apiKey || !configuredEndpoint) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
+  const configuredBaseUrl = process.env.DOCUMENT_OCR_BASE_URL;
+  const model = process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr";
+  if (!apiKey || !configuredBaseUrl) throw new Error("OCR_CONFIGURATION_INCOMPLETE");
 
-  const baseUrl = configuredEndpoint.replace(/\/+$/, "");
-  const endpoint = baseUrl.endsWith("/responses") ? baseUrl : baseUrl + "/responses";
+  const baseUrl = configuredBaseUrl.replace(/\/+$/, "");
+  const endpoint = baseUrl.endsWith("/chat/completions")
+    ? baseUrl
+    : baseUrl + "/chat/completions";
   if (new URL(endpoint).protocol !== "https:") throw new Error("OCR_ENDPOINT_MUST_USE_HTTPS");
   return { apiKey, endpoint, model };
 }
@@ -78,12 +76,12 @@ async function providerHttpError(response: Response): Promise<never> {
 }
 
 export async function requestQwenOcr(
-  signedPdfUrl: string,
+  signedImageUrl: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   const config = getOcrConfiguration();
   if (!config) throw new Error("OCR_PROVIDER_NOT_ENABLED");
-  if (new URL(signedPdfUrl).protocol !== "https:") throw new Error("OCR_FILE_URL_MUST_USE_HTTPS");
+  if (new URL(signedImageUrl).protocol !== "https:") throw new Error("OCR_IMAGE_URL_MUST_USE_HTTPS");
 
   const response = await fetchImpl(config.endpoint, {
     method: "POST",
@@ -93,17 +91,18 @@ export async function requestQwenOcr(
     },
     body: JSON.stringify({
       model: config.model,
-      input: [{
+      temperature: 0,
+      max_tokens: 8192,
+      messages: [{
         role: "user",
         content: [
-          { type: "input_file", file_url: signedPdfUrl },
           {
-            type: "input_text",
-            text: "Read all text from this single-page PDF. Preserve invoice numbers, dates, currency symbols, decimal points, line items, and table content. Do not guess missing or unreadable values.",
+            type: "text",
+            text: "Perform OCR on this scanned business document page. Transcribe all readable text exactly, preserving line breaks, invoice numbers, dates, currency symbols, decimal points, table rows, and totals. Do not infer or invent unreadable values. Return only the recognized text.",
           },
+          { type: "image_url", image_url: { url: signedImageUrl } },
         ],
       }],
-      ocr_options: { task: "document_parsing" },
     }),
     signal: AbortSignal.timeout(50_000),
   });
