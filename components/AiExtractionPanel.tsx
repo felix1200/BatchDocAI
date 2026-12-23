@@ -65,7 +65,7 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
 
   return <section className="panel">
     <h2>AI document extraction</h2>
-    <p className="muted">Your first 2 successfully AI-processed pages per account are free. After that, each successful page costs 1 credit. Failed pages are not charged, and unused reservations are returned. All AI suggestions require manual review. For scanned pages, run OCR first.</p>
+    <p className="muted">Your first 10 successfully AI-processed pages per account are free. No payment is required right now. Failed pages do not count toward the free allowance. All AI suggestions require manual review. For scanned pages, run OCR first.</p>
     <p className="muted">This batch: up to {freePagesForBatch} free pages and {estimatedPaidPages} paid pages ({estimatedPaidPages} credits) based on your current allowance. The server confirms the exact allowance when processing starts.</p>
     <div className="actions">
       <button className="button" type="button" disabled={busy} onClick={start}>
