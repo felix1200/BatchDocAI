@@ -1,4 +1,4 @@
-export const FREE_AI_PAGES_PER_ACCOUNT = 2;
+export const FREE_AI_PAGES_PER_ACCOUNT = 10;
 
 export function getFreePagesRemaining(netReservedPages: number): number {
   const used = Number.isFinite(netReservedPages) ? Math.max(0, netReservedPages) : 0;
