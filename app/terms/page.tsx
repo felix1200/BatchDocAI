@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "Terms governing use of BatchDoc AI PDF extraction, credits, and exports.",
+  description: "Terms governing use of BatchDoc AI during its free beta.",
 };
 
 export default function TermsPage() {
-  const legalName = process.env.LEGAL_ENTITY_NAME || "BatchDoc AI";
-  const email = process.env.SUPPORT_EMAIL || "our support contact";
+  const legalName = process.env.LEGAL_ENTITY_NAME || "YuMuFeng";
+  const email = process.env.SUPPORT_EMAIL || "yumufeng1219@gmail.com";
   return <main className="dashboard">
     <div className="eyebrow">Legal</div>
     <h1>Terms of Service</h1>
-    <p className="muted">Effective date: December 17, 2026</p>
+    <p className="muted">Effective date: December 22, 2026</p>
     <section className="panel">
       <h2>1. Agreement</h2>
       <p>These terms govern your use of BatchDoc AI, operated by {legalName}. By creating an account or using the service, you agree to these terms.</p>
@@ -21,16 +21,16 @@ export default function TermsPage() {
       <p>You must have the right to upload and process each document. You are responsible for the accuracy of source documents, reviewing extracted results, and deciding whether exported information is suitable for your business use. Do not upload unlawful content, malware, credentials, payment-card data, or information you are not authorized to disclose to configured service providers.</p>
       <h2>4. AI output and human review</h2>
       <p>AI and OCR outputs can be incomplete, inaccurate, or misleading. They are suggestions, not legal, tax, accounting, financial, or professional advice. You must verify every field against the original document before relying on it.</p>
-      <h2>5. Credits and payments</h2>
-      <p>Credit packages, prices, and included credits are displayed at checkout. Each account receives its first 2 successfully AI-processed PDF pages free. After the free allowance is used, each successfully AI-processed page consumes 1 credit. Failed or unprocessed pages are not charged, and unused reservations are returned. OCR and selectable-text preparation do not consume BatchDoc AI credits unless the pricing page expressly says otherwise. Payment is processed by Waffo Pancake. Credits are account-bound, have no cash value, and cannot be transferred. Refund requests are handled under applicable law and the refund policy.</p>
+      <h2>5. Free beta access</h2>
+      <p>During the free beta, each account may use its first 2 successfully AI-processed PDF pages at no charge. This is a one-time account-level allowance, not a recurring daily allowance. Payments and additional paid processing are disabled during the beta. Failed or unprocessed pages do not count as successfully processed free pages. OCR and selectable-text preparation do not consume the two-page AI allowance.</p>
       <h2>6. Availability and limits</h2>
-      <p>We may apply file-size, page-count, batch-size, request, and fair-use limits to protect service reliability. We do not guarantee uninterrupted or error-free operation.</p>
+      <p>We may apply file-size, page-count, batch-size, request, and fair-use limits to protect service reliability. We do not guarantee uninterrupted or error-free operation. The beta may be changed, suspended, or ended at any time.</p>
       <h2>7. Suspension and termination</h2>
       <p>We may restrict access where necessary to protect the service, comply with law, investigate abuse, or respond to security risks. You may stop using the service and delete eligible batches at any time.</p>
       <h2>8. Limitation</h2>
       <p>To the extent permitted by law, BatchDoc AI is provided on an as-available basis. We are not responsible for business decisions made solely from unverified extraction results. Nothing in these terms excludes rights or liabilities that cannot legally be excluded.</p>
       <h2>9. Contact</h2>
-      <p>For questions about these terms, billing, or refunds, contact {email}.</p>
+      <p>For questions, privacy requests, or support, contact {email}.</p>
     </section>
   </main>;
 }
