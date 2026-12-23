@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { renderPdfPageToPng } from "@/lib/extraction/pdf-render";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOcrConfiguration } from "@/lib/extraction/ocr";
 
@@ -15,20 +16,21 @@ export async function POST(request: Request) {
   if (process.env.DOCUMENT_OCR_ENABLED !== "true") {
     return NextResponse.json({ error: "OCR disabled" }, { status: 503 });
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
-    <rect width="1600" height="1100" fill="#ffffff"/>
-    <g fill="#111111" font-family="Arial, Helvetica, sans-serif">
-      <text x="100" y="150" font-size="58" font-weight="700">BATCHDOC OCR ACCEPTANCE TEST</text>
-      <text x="100" y="270" font-size="46" font-weight="700">INVOICE</text>
-      <text x="100" y="390" font-size="42">Invoice Number: BD-OCR-2026-1223</text>
-      <text x="100" y="485" font-size="42">Invoice Date: 2026-12-23</text>
-      <text x="100" y="580" font-size="42">Currency: USD</text>
-      <text x="100" y="675" font-size="42">Subtotal: 125.00</text>
-      <text x="100" y="770" font-size="42">Tax: 10.00</text>
-      <text x="100" y="900" font-size="54" font-weight="700">TOTAL DUE: USD 135.00</text>
-    </g>
-  </svg>`;
-  const image = await sharp(Buffer.from(svg)).png().toBuffer();
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([612, 792]);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const black = rgb(0.05, 0.05, 0.05);
+  page.drawText("BATCHDOC OCR ACCEPTANCE TEST", { x: 48, y: 710, size: 24, font: bold, color: black });
+  page.drawText("INVOICE", { x: 48, y: 635, size: 22, font: bold, color: black });
+  page.drawText("Invoice Number: BD-OCR-2026-1223", { x: 48, y: 560, size: 18, font: regular, color: black });
+  page.drawText("Invoice Date: 2026-12-23", { x: 48, y: 505, size: 18, font: regular, color: black });
+  page.drawText("Currency: USD", { x: 48, y: 450, size: 18, font: regular, color: black });
+  page.drawText("Subtotal: 125.00", { x: 48, y: 395, size: 18, font: regular, color: black });
+  page.drawText("Tax: 10.00", { x: 48, y: 340, size: 18, font: regular, color: black });
+  page.drawText("TOTAL DUE: USD 135.00", { x: 48, y: 250, size: 24, font: bold, color: black });
+  const pdfBytes = await pdf.save();
+  const image = await renderPdfPageToPng(new Uint8Array(pdfBytes), 1);
   const admin = createAdminClient();
   const path = "ocr-tmp/acceptance/" + crypto.randomUUID() + ".png";
   try {
