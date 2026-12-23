@@ -110,7 +110,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <h2>Uploaded files</h2>
       <BatchFilesList jobId={jobId} files={typedFiles} />
     </section>
-    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} storageReady={storageReady} files={typedFiles.map(file => ({
+    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} aiEnabled={aiEnabled} storageReady={storageReady} files={typedFiles.map(file => ({
       id: file.id,
       original_filename: file.original_filename,
       page_count: file.page_count,
