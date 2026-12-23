@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   if (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true") {
-    return NextResponse.json({ error: "Payments are disabled during the free beta." }, { status: 410 });
+    return NextResponse.json({ error: "Payments are not currently available." }, { status: 410 });
   }
 
   const supabase = await createClient();
