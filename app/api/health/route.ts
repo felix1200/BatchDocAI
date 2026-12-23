@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getCreditPacks, isPancakeConfigured } from "@/lib/billing/catalog";
 import { isExtractionProviderConfigured } from "@/lib/extraction/provider";
 import { isOcrProviderConfigured } from "@/lib/extraction/ocr";
 
@@ -10,21 +9,22 @@ export async function GET() {
   const supabaseAdminConfigured = Boolean(process.env.SUPABASE_SECRET_KEY);
   const coreReady = supabaseEnvironmentConfigured && supabaseAdminConfigured;
 
-  const billingConfigured = isPancakeConfigured();
+  const betaMode = process.env.BATCHDOC_BETA_MODE !== "false";
   const aiCredentialsConfigured = isExtractionProviderConfigured();
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && aiCredentialsConfigured;
   const ocrCredentialsConfigured = isOcrProviderConfigured();
   const ocrEnabled = process.env.DOCUMENT_OCR_ENABLED === "true" && ocrCredentialsConfigured;
-  const legalContactConfigured = Boolean(
-    process.env.SUPPORT_EMAIL && process.env.LEGAL_ENTITY_NAME && process.env.BUSINESS_ADDRESS
-  );
-  const packageCount = getCreditPacks().length;
-  const launchReady = coreReady && billingConfigured && packageCount === 3 &&
-    aiEnabled && ocrEnabled && legalContactConfigured;
+  const legalEntity = process.env.LEGAL_ENTITY_NAME || "YuMuFeng";
+  const businessAddress = process.env.BUSINESS_ADDRESS || "SANDUN HANGZHOU ZHEJIANG";
+  const supportEmail = process.env.SUPPORT_EMAIL || "yumufeng1219@gmail.com";
+  const legalContactConfigured = Boolean(legalEntity && businessAddress && supportEmail);
+  const processingReady = coreReady && aiEnabled && ocrEnabled && legalContactConfigured;
+  const launchReady = betaMode ? processingReady : processingReady && false;
 
   return NextResponse.json({
     status: coreReady ? "ready" : "degraded",
     service: "batchdoc-ai",
+    mode: betaMode ? "free-beta" : "billing-enabled",
     checks: {
       application: true,
       supabaseEnvironment: supabaseEnvironmentConfigured,
@@ -33,15 +33,17 @@ export async function GET() {
       extractionProviderCredentials: aiCredentialsConfigured,
       extractionProviderEnabled: aiEnabled,
       aiExtractionReady: coreReady && aiEnabled,
-      ocrCredentials: Boolean(process.env.DOCUMENT_OCR_API_KEY),
+      ocrCredentials: ocrCredentialsConfigured,
       ocrEnabled,
       ocrReady: coreReady && ocrEnabled,
-      billingCredentials: billingConfigured,
-      creditPackages: packageCount === 3,
       legalContactConfigured,
+      betaMode,
       launchReady,
+      processingReady,
       processingMode: "request-driven-resumable",
+      betaFreePagesPerAccount: 2,
+      paymentsEnabled: !betaMode,
     },
-    note: "coreReady confirms the application and server-side Supabase configuration are present. aiExtractionReady and ocrReady confirm required environment values are present; they do not prove live provider calls have passed. launchReady also includes billing and legal configuration. Complete the production acceptance checklist before serving customers.",
+    note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Free beta includes the first two successfully AI-processed pages per account; payment checkout is disabled.",
   }, { status: coreReady ? 200 : 503 });
 }
