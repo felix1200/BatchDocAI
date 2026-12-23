@@ -16,7 +16,7 @@ export default function HomePage() {
             <a className="button" href="/login">Try the free beta</a>
             <a className="secondary" href="/pricing">Beta details</a>
           </div>
-          <p className="notice">The beta includes the first 2 successfully AI-processed PDF pages per account at no charge. Payments are not enabled. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
+          <p className="notice">The beta includes the first 10 successfully AI-processed PDF pages per account at no charge. This is a one-time account allowance. Payments are not enabled. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
         </div>
         <div className="preview">
           <div className="preview-top"><strong>EXAMPLE DATA FORMAT</strong><span>Illustrative only</span></div>
