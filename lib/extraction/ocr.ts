@@ -48,6 +48,35 @@ export function isOcrProviderConfigured() {
   try { return getOcrConfiguration() !== null; } catch { return false; }
 }
 
+async function providerHttpError(response: Response): Promise<never> {
+  const raw = await response.text().catch(() => "");
+  let code = "UNKNOWN";
+  let message = "";
+  let requestId = "";
+  try {
+    const payload = JSON.parse(raw) as {
+      code?: unknown;
+      message?: unknown;
+      request_id?: unknown;
+      error?: { code?: unknown; message?: unknown; type?: unknown };
+    };
+    const candidateCode = payload.code ?? payload.error?.code ?? payload.error?.type;
+    if (typeof candidateCode === "string") code = candidateCode;
+    const candidateMessage = payload.message ?? payload.error?.message;
+    if (typeof candidateMessage === "string") message = candidateMessage;
+    if (typeof payload.request_id === "string") requestId = payload.request_id;
+  } catch {
+    // Do not expose or log an unstructured provider response body.
+  }
+  const safe = (value: string) => value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
+  throw new Error(
+    "OCR_PROVIDER_HTTP_" + response.status +
+    "_CODE_" + safe(code) +
+    (message ? "_MESSAGE_" + safe(message) : "") +
+    (requestId ? "_REQUEST_" + safe(requestId) : "")
+  );
+}
+
 export async function requestQwenOcr(
   signedPdfUrl: string,
   fetchImpl: typeof fetch = fetch,
@@ -79,6 +108,6 @@ export async function requestQwenOcr(
     signal: AbortSignal.timeout(50_000),
   });
 
-  if (!response.ok) throw new Error("OCR_PROVIDER_HTTP_" + response.status);
+  if (!response.ok) await providerHttpError(response);
   return parseQwenOcrText(await response.json());
 }
