@@ -81,9 +81,7 @@ export async function requestQwenOcr(
 ): Promise<string> {
   const config = getOcrConfiguration();
   if (!config) throw new Error("OCR_PROVIDER_NOT_ENABLED");
-  const isHttpsUrl = /^https:\/\//i.test(signedImageUrl);
-  const isPngDataUrl = /^data:image\/png;base64,/i.test(signedImageUrl);
-  if (!isHttpsUrl && !isPngDataUrl) throw new Error("OCR_IMAGE_URL_MUST_BE_HTTPS_OR_PNG_DATA_URL");
+  if (new URL(signedImageUrl).protocol !== "https:") throw new Error("OCR_IMAGE_URL_MUST_USE_HTTPS");
 
   const response = await fetchImpl(config.endpoint, {
     method: "POST",
