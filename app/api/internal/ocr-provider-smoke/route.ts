@@ -50,7 +50,8 @@ async function runSmoke(request: Request) {
     return NextResponse.json({
       ok: Object.values(checks).every(Boolean),
       transport: "base64-data-url",
-      imageBytes: imageBytes.length,\n      darkPixelCount,
+      imageBytes: imageBytes.length,
+      darkPixelCount,
       model: process.env.DOCUMENT_OCR_MODEL || "qwen-vl-ocr",
       recognizedCharacters: recognizedText.length,
       checks,
