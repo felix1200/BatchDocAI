@@ -137,6 +137,6 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       </div>
       <ReviewFields jobId={jobId} fields={reviewFields} />
     </section>
-    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. The first 2 successfully AI-processed pages per account are free. After that, each successfully completed page costs 1 credit; failed pages are not charged. All extracted fields require human review.</p>
+    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. Each account currently receives its first 10 successfully AI-processed pages free. No payment is required right now. We may introduce paid plans as the service grows, with notice before any charges begin. All extracted fields require human review.</p>
   </main>;
 }
