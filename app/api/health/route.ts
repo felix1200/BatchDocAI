@@ -9,7 +9,7 @@ export async function GET() {
   const supabaseAdminConfigured = Boolean(process.env.SUPABASE_SECRET_KEY);
   const coreReady = supabaseEnvironmentConfigured && supabaseAdminConfigured;
 
-  const betaMode = process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true";
+  const freeAccessMode = process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true";
   const aiCredentialsConfigured = isExtractionProviderConfigured();
   const aiEnabled = process.env.DOCUMENT_AI_ENABLED === "true" && aiCredentialsConfigured;
   const ocrCredentialsConfigured = isOcrProviderConfigured();
@@ -19,12 +19,12 @@ export async function GET() {
   const supportEmail = process.env.SUPPORT_EMAIL;
   const legalContactConfigured = Boolean(legalEntity && businessAddress && supportEmail);
   const processingReady = coreReady && aiEnabled && ocrEnabled && legalContactConfigured;
-  const launchReady = betaMode && processingReady;
+  const launchReady = freeAccessMode && processingReady;
 
   return NextResponse.json({
     status: coreReady ? "ready" : "degraded",
     service: "batchdoc-ai",
-    mode: betaMode ? "free-beta" : "billing-enabled",
+    mode: freeAccessMode ? "free-access" : "billing-enabled",
     checks: {
       application: true,
       supabaseEnvironment: supabaseEnvironmentConfigured,
@@ -37,13 +37,13 @@ export async function GET() {
       ocrEnabled,
       ocrReady: coreReady && ocrEnabled,
       legalContactConfigured,
-      betaMode,
+      freeAccessMode,
       launchReady,
       processingReady,
       processingMode: "request-driven-resumable",
-      betaFreePagesPerAccount: 10,
-      paymentsEnabled: !betaMode,
+      freeAiPagesPerAccount: 10,
+      paymentsEnabled: !freeAccessMode,
     },
-    note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Free beta includes the first ten successfully AI-processed pages per account; payment checkout is disabled.",
+    note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Each account currently receives the first ten successfully AI-processed pages free; payment checkout is not currently enabled.",
   }, { status: coreReady ? 200 : 503 });
 }
