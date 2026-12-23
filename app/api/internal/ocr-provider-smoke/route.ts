@@ -71,3 +71,5 @@ export async function POST(request: Request) {
     await admin.storage.from("private-documents").remove([objectPath]).catch(() => undefined);
   }
 }
+
+export async function GET(request: Request) { return POST(request); }
