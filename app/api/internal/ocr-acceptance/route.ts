@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createCanvas } from "@napi-rs/canvas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requestQwenOcr } from "@/lib/extraction/ocr";
+import { getOcrConfiguration } from "@/lib/extraction/ocr";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -36,15 +36,44 @@ export async function POST(request: Request) {
     if (uploadError) throw new Error("TEMP_IMAGE_UPLOAD_FAILED");
     const { data, error: signError } = await admin.storage.from("private-documents").createSignedUrl(path, 240);
     if (signError || !data?.signedUrl) throw new Error("TEMP_IMAGE_SIGNING_FAILED");
-    const text = await requestQwenOcr(data.signedUrl);
-    const normalized = text.toLowerCase().replace(/\s+/g, " ");
-    const checks = {
-      marker: normalized.includes("batchdoc") && normalized.includes("acceptance"),
-      invoiceNumber: normalized.includes("bd-ocr-2026-1223"),
-      total: normalized.includes("135.00"),
-      currency: normalized.includes("usd") || normalized.includes("$"),
-    };
-    return NextResponse.json({ ok: Object.values(checks).every(Boolean), providerCall: "success", model: process.env.DOCUMENT_OCR_MODEL, textLength: text.length, checks, recognizedText: text.slice(0, 3000) }, { status: 200 });
+    const config = getOcrConfiguration();
+    if (!config) throw new Error("OCR_CONFIGURATION_MISSING");
+    const providerResponse = await fetch(config.endpoint, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + config.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: config.model,
+        temperature: 0,
+        max_tokens: 8192,
+        messages: [{ role: "user", content: [
+          { type: "text", text: "Perform OCR on this scanned business document page. Transcribe all readable text exactly. Return only the recognized text." },
+          { type: "image_url", image_url: { url: data.signedUrl } },
+        ] }],
+      }),
+      signal: AbortSignal.timeout(50000),
+    });
+    const raw = await providerResponse.text();
+    let payload: any = null;
+    try { payload = JSON.parse(raw); } catch {}
+    if (!providerResponse.ok) {
+      return NextResponse.json({ ok: false, httpStatus: providerResponse.status, responsePreview: raw.slice(0, 2500) }, { status: 502 });
+    }
+    const firstChoice = payload?.choices?.[0];
+    const message = firstChoice?.message;
+    return NextResponse.json({
+      ok: true,
+      providerCall: "http_200",
+      model: config.model,
+      topLevelKeys: payload && typeof payload === "object" ? Object.keys(payload) : [],
+      choicesType: Array.isArray(payload?.choices) ? "array" : typeof payload?.choices,
+      choiceCount: Array.isArray(payload?.choices) ? payload.choices.length : null,
+      firstChoiceKeys: firstChoice && typeof firstChoice === "object" ? Object.keys(firstChoice) : [],
+      messageKeys: message && typeof message === "object" ? Object.keys(message) : [],
+      contentType: typeof message?.content,
+      contentPreview: typeof message?.content === "string" ? message.content.slice(0, 2500) : JSON.stringify(message?.content ?? payload?.output ?? payload?.result ?? payload).slice(0, 3500),
+      finishReason: firstChoice?.finish_reason ?? null,
+      usage: payload?.usage ?? null,
+    }, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "OCR_ACCEPTANCE_FAILED";
     return NextResponse.json({ ok: false, error: message.replace(/[^A-Za-z0-9_:-]/g, "_").slice(0, 200) }, { status: 502 });
