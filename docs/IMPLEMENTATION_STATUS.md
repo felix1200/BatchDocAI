@@ -147,4 +147,7 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 - Owner confirmed the free beta allowance is 10 successfully AI-processed PDF pages per account (one-time lifetime allowance, not daily).
 - Updated the shared quota constant, pricing and terms copy, health metadata, and AI-limit messaging.
 - Added a database migration that updates the atomic `reserve_document_job_credits` RPC to reserve up to 10 free pages. Existing ledger usage is preserved; accounts are not reset. Failed pages still restore their reserved free allowance through the existing settlement RPC.
-- AI and OCR service providers have been confirmed by the owner. Production environment variables and live synthetic-PDF calls still need runtime verification; service selection alone does not prove credentials or live API success.
+- Owner confirmed the selected AI and OCR services. The production environment still needs to be inspected and live synthetic-PDF calls must pass; provider selection confirmation alone does not prove production credentials or successful API calls.
+
+
+- Supabase production migration `20261223012351_increase_free_ai_pages_to_ten` was successfully applied. The database RPC now reserves against the 10-page account lifetime allowance; existing usage is preserved.
