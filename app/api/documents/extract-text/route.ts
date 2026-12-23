@@ -104,10 +104,12 @@ export async function POST(request: Request) {
 
   // pdfjs-dist's legacy build touches browser DOM globals at module load.
   // Text extraction does not render pages, so minimal stubs are sufficient in Node.
-  const runtime = globalThis as typeof globalThis & {
-    DOMMatrix?: new (...args: never[]) => object;
-    ImageData?: new (...args: never[]) => object;
-    Path2D?: new (...args: never[]) => object;
+  // These globals are only compatibility placeholders for PDF.js in Node.
+  // Cast through unknown so DOM lib constructor signatures do not constrain the stubs.
+  const runtime = globalThis as unknown as {
+    DOMMatrix?: unknown;
+    ImageData?: unknown;
+    Path2D?: unknown;
   };
   runtime.DOMMatrix ??= class DOMMatrixStub {};
   runtime.ImageData ??= class ImageDataStub {};
