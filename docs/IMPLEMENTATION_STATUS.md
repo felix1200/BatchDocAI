@@ -144,7 +144,10 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 
 ## Free beta allowance update (2026-12-22)
 
-- Owner confirmed the free beta allowance is 10 successfully AI-processed PDF pages per account (one-time lifetime allowance, not daily).\n- Login page now advertises the same 10-page beta allowance.\n- Email magic-link submission disables the button and shows a 10-second countdown to prevent accidental duplicate sends.\n- OAuth buttons are rendered only for providers reported enabled by Supabase Auth settings; supported providers include Google, GitHub, Facebook, Apple, Microsoft, LinkedIn, Discord, and X. Provider buttons do not imply that provider credentials are configured.
+- Owner confirmed the free beta allowance is 10 successfully AI-processed PDF pages per account (one-time lifetime allowance, not daily).
+- Login page now advertises the same 10-page beta allowance.
+- Email magic-link submission disables the button and shows a 10-second countdown to prevent accidental duplicate sends.
+- OAuth buttons are rendered only for providers reported enabled by Supabase Auth settings; supported providers include Google, GitHub, Facebook, Apple, Microsoft, LinkedIn, Discord, and X. Provider buttons do not imply that provider credentials are configured.
 - Updated the shared quota constant, pricing and terms copy, health metadata, and AI-limit messaging.
 - Added a database migration that updates the atomic `reserve_document_job_credits` RPC to reserve up to 10 free pages. Existing ledger usage is preserved; accounts are not reset. Failed pages still restore their reserved free allowance through the existing settlement RPC.
 - Owner confirmed the selected AI and OCR services. The production environment still needs to be inspected and live synthetic-PDF calls must pass; provider selection confirmation alone does not prove production credentials or successful API calls.
