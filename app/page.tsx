@@ -9,14 +9,14 @@ export default function HomePage() {
     <main>
       <section className="hero">
         <div>
-          <div className="eyebrow">Batch PDF data extraction</div>
+          <div className="eyebrow">Batch PDF data extraction · Free beta</div>
           <h1>Turn document piles into structured business data.</h1>
           <p>BatchDoc AI helps teams process commercial invoices, business contracts, and purchase orders in batches. Extract PDF text, recognize scanned pages with OCR, review AI field suggestions against source-page evidence, and export structured results.</p>
           <div className="actions">
-            <a className="button" href="/login">Open workspace</a>
-            <a className="secondary" href="/pricing">View pricing</a>
+            <a className="button" href="/login">Try the free beta</a>
+            <a className="secondary" href="/pricing">Beta details</a>
           </div>
-          <p className="notice">AI and OCR processing depend on configured service providers. AI-extracted fields are suggestions and must be checked against the original document before use.</p>
+          <p className="notice">The beta includes the first 2 successfully AI-processed PDF pages per account at no charge. Payments are not enabled. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
         </div>
         <div className="preview">
           <div className="preview-top"><strong>EXAMPLE DATA FORMAT</strong><span>Illustrative only</span></div>
