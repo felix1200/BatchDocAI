@@ -1,22 +1,15 @@
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
-import { getCreditPacks, isPancakeConfigured } from "@/lib/billing/catalog";
-import CreditPacks from "@/components/CreditPacks";
 import { getFreePagesRemaining } from "@/lib/free-page-quota";
 
 export const metadata: Metadata = {
-  title: "Pricing",
-  description: "Two free AI-processed PDF pages per account, then simple pay-as-you-go credits for invoice, contract, and purchase order extraction.",
+  title: "Free Beta",
+  description: "Try BatchDoc AI during the free beta. Each account includes two AI-processed PDF pages.",
 };
 
 export default async function PricingPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const packs = getCreditPacks();
-  const checkoutEnabled = isPancakeConfigured();
-  const { data: account } = user
-    ? await supabase.from("credit_accounts").select("debt").eq("user_id", user.id).maybeSingle()
-    : { data: null };
   const { data: freeLedger } = user
     ? await supabase.from("credit_ledger").select("amount,event_type").eq("user_id", user.id)
         .in("event_type", ["free_trial_reservation", "free_trial_refund"])
@@ -25,22 +18,25 @@ export default async function PricingPage() {
   const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
   return <main className="dashboard">
-    <div className="eyebrow">Usage-based pricing</div>
-    <h1>Simple, page-based pricing</h1>
-    <p className="muted">Every account gets 2 free pages of AI field extraction. After those pages, each successfully AI-processed page costs 1 credit. Credits are reserved before processing, and failed or unprocessed pages are refunded automatically.</p>
-    {user && <p className="notice">Your free allowance: {freePagesRemaining} of 2 pages remaining.</p>}
-    <CreditPacks packs={packs} signedIn={Boolean(user)} debt={account?.debt ?? 0} checkoutEnabled={checkoutEnabled} />
-    {!packs.length && <p className="notice">Credit packages are being configured. Please check back shortly.</p>}
+    <div className="eyebrow">Free beta · Early access</div>
+    <h1>Try BatchDoc AI for free</h1>
+    <p className="muted">During the beta, every account can process its first 2 successfully AI-extracted PDF pages at no charge. Payments and credit purchases are not available during this period.</p>
+    {user && <p className="notice">Your remaining AI allowance: {freePagesRemaining} of 2 pages.</p>}
     <section className="panel">
-      <h2>What uses credits?</h2>
+      <h2>Included in the beta</h2>
       <ul>
-        <li>First 2 successfully AI-processed pages per account: free.</li>
-        <li>Additional AI field extraction: 1 credit per successfully processed page.</li>
-        <li>PDF upload and selectable-text extraction: free.</li>
-        <li>Scanned-page OCR: no BatchDoc credits deducted; third-party OCR provider usage may have separate costs to BatchDoc.</li>
-        <li>Manual review and exports: free.</li>
+        <li>Batch upload of commercial invoices, purchase orders, and business contracts.</li>
+        <li>PDF text extraction and scanned-page OCR when the provider is configured.</li>
+        <li>Two successfully AI-processed pages per account, free.</li>
+        <li>Human review, field corrections, and CSV, JSON, and XLSX exports.</li>
+        <li>Failed or unprocessed pages are not counted as successfully processed free pages.</li>
       </ul>
-      <p className="muted">All AI-generated values require human review. Package prices and credit quantities are displayed before checkout.</p>
+      <p className="muted">The two-page allowance is an account-level beta limit, not a recurring daily allowance. Additional paid processing is not available yet.</p>
+      <div className="actions"><a className="button" href="/login">Open free workspace</a></div>
+    </section>
+    <section className="panel">
+      <h2>Important before uploading</h2>
+      <p>AI and OCR results are suggestions and must be checked against the original PDF. Document contents may be sent to the configured third-party AI/OCR providers to perform processing. Do not upload highly sensitive or unauthorized documents.</p>
     </section>
   </main>;
 }
