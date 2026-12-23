@@ -53,26 +53,29 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(50000),
     });
     const raw = await providerResponse.text();
-    let payload: any = null;
-    try { payload = JSON.parse(raw); } catch {}
+    let payload: unknown = null;
+    try { payload = JSON.parse(raw) as unknown; } catch {}
+    const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    const choices = Array.isArray(root.choices) ? root.choices : [];
+    const firstChoice = choices[0] && typeof choices[0] === "object" ? choices[0] as Record<string, unknown> : {};
+    const message = firstChoice.message && typeof firstChoice.message === "object" ? firstChoice.message as Record<string, unknown> : {};
+    const contentValue = message.content;
     if (!providerResponse.ok) {
       return NextResponse.json({ ok: false, httpStatus: providerResponse.status, responsePreview: raw.slice(0, 2500) }, { status: 502 });
     }
-    const firstChoice = payload?.choices?.[0];
-    const message = firstChoice?.message;
     return NextResponse.json({
       ok: true,
       providerCall: "http_200",
       model: config.model,
-      topLevelKeys: payload && typeof payload === "object" ? Object.keys(payload) : [],
-      choicesType: Array.isArray(payload?.choices) ? "array" : typeof payload?.choices,
-      choiceCount: Array.isArray(payload?.choices) ? payload.choices.length : null,
+      topLevelKeys: Object.keys(root),
+      choicesType: Array.isArray(root.choices) ? "array" : typeof root.choices,
+      choiceCount: choices.length,
       firstChoiceKeys: firstChoice && typeof firstChoice === "object" ? Object.keys(firstChoice) : [],
       messageKeys: message && typeof message === "object" ? Object.keys(message) : [],
-      contentType: typeof message?.content,
-      contentPreview: typeof message?.content === "string" ? message.content.slice(0, 2500) : JSON.stringify(message?.content ?? payload?.output ?? payload?.result ?? payload).slice(0, 3500),
-      finishReason: firstChoice?.finish_reason ?? null,
-      usage: payload?.usage ?? null,
+      contentType: typeof contentValue,
+      contentPreview: typeof contentValue === "string" ? contentValue.slice(0, 2500) : JSON.stringify(contentValue ?? root.output ?? root.result ?? root).slice(0, 3500),
+      finishReason: firstChoice.finish_reason ?? null,
+      usage: root.usage ?? null,
     }, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "OCR_ACCEPTANCE_FAILED";
