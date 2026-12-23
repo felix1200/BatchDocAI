@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       const status = message.includes("insufficient_credits") ? 402
         : message.includes("text_extraction_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") ? 409 : 400;
       return NextResponse.json({
-        error: status === 402 ? (process.env.BATCHDOC_BETA_MODE !== "false" ? "The free beta includes 2 successfully AI-processed pages per account. Additional paid processing is not available during the beta." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
+        error: status === 402 ? (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true" ? "The free beta includes 2 successfully AI-processed pages per account. Additional paid processing is not available during the beta." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
           : message.includes("deletion_in_progress") ? "This batch is being deleted. Refresh the page and try again later."
           : message.includes("finalization_in_progress") ? "This batch is still being finalized. Refresh the page and try again shortly."
           : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
