@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     const firstChoice = choices[0] && typeof choices[0] === "object" ? choices[0] as Record<string, unknown> : {};
     const message = firstChoice.message && typeof firstChoice.message === "object" ? firstChoice.message as Record<string, unknown> : {};
     const contentValue = message.content;
+    const ocrResultValue = message.ocr_result;
     if (!providerResponse.ok) {
       return NextResponse.json({ ok: false, httpStatus: providerResponse.status, responsePreview: raw.slice(0, 2500) }, { status: 502 });
     }
@@ -73,7 +74,10 @@ export async function POST(request: Request) {
       firstChoiceKeys: firstChoice && typeof firstChoice === "object" ? Object.keys(firstChoice) : [],
       messageKeys: message && typeof message === "object" ? Object.keys(message) : [],
       contentType: typeof contentValue,
-      contentPreview: typeof contentValue === "string" ? contentValue.slice(0, 2500) : JSON.stringify(contentValue ?? root.output ?? root.result ?? root).slice(0, 3500),
+      contentPreview: typeof contentValue === "string" ? contentValue.slice(0, 2500) : JSON.stringify(contentValue ?? null).slice(0, 1000),
+      ocrResultType: Array.isArray(ocrResultValue) ? "array" : typeof ocrResultValue,
+      ocrResultKeys: ocrResultValue && typeof ocrResultValue === "object" ? Object.keys(ocrResultValue as Record<string, unknown>) : [],
+      ocrResultPreview: typeof ocrResultValue === "string" ? ocrResultValue.slice(0, 2500) : JSON.stringify(ocrResultValue ?? null).slice(0, 3500),
       finishReason: firstChoice.finish_reason ?? null,
       usage: root.usage ?? null,
     }, { status: 200 });
