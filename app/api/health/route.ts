@@ -41,7 +41,7 @@ export async function GET() {
       launchReady,
       processingReady,
       processingMode: "request-driven-resumable",
-      betaFreePagesPerAccount: 2,
+      betaFreePagesPerAccount: 10,
       paymentsEnabled: !betaMode,
     },
     note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Free beta includes the first two successfully AI-processed pages per account; payment checkout is disabled.",
