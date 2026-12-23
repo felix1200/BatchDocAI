@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 function authorized(request: Request) {
   const expected = process.env.OCR_PROVIDER_SMOKE_TOKEN || "";
-  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") || "";
+  const supplied = request.headers.get("authorization")?.replace(/^Bearer\\s+/i, "") || new URL(request.url).searchParams.get("token") || "";
   if (!expected || supplied.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(supplied), Buffer.from(expected));
 }
