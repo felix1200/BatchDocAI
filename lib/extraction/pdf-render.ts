@@ -31,6 +31,7 @@ export async function renderPdfPageToPng(pdfBytes: Uint8Array, pageNumber: numbe
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     await page.render({
+      canvas: canvas as unknown as HTMLCanvasElement,
       canvasContext: context as unknown as CanvasRenderingContext2D,
       viewport,
       background: "rgb(255,255,255)",
