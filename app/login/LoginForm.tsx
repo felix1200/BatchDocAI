@@ -20,18 +20,13 @@ const socialProviders: { provider: BatchDocOAuthProvider; label: string }[] = [
   { provider: "x", label: "X" },
 ];
 
-type Mode = "signin" | "signup";
-
 export default function LoginForm() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signin");
   const [enabledProviders, setEnabledProviders] = useState<BatchDocOAuthProvider[]>([]);
   const [providerCheckComplete, setProviderCheckComplete] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
-  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -53,12 +48,6 @@ export default function LoginForm() {
     return () => { active = false; };
   }, []);
 
-  function switchMode(next: Mode) {
-    setMode(next);
-    setMessage("");
-    setPassword("");
-    setConfirmPassword("");
-  }
 
   async function signInWithProvider(provider: BatchDocOAuthProvider) {
     if (busy) return;
@@ -113,50 +102,6 @@ export default function LoginForm() {
     }
   }
 
-  async function signUp(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const normalizedUsername = username.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,24}$/.test(normalizedUsername)) {
-      setMessage("Username must be 3–24 characters and use only letters, numbers, or underscores.");
-      return;
-    }
-    if (password.length < 8) {
-      setMessage("Use a password with at least 8 characters.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setMessage("The passwords do not match.");
-      return;
-    }
-    setBusy(true);
-    setMessage("");
-    try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          emailRedirectTo: AUTH_CALLBACK_URL,
-          data: { username: normalizedUsername },
-        },
-      });
-      if (error) throw error;
-      if (data.session) {
-        router.replace("/dashboard");
-        router.refresh();
-      } else {
-        setMessage("Account created. Check your email to verify your address, then sign in with your username or email and password.");
-      }
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : "";
-      setMessage(detail.toLowerCase().includes("duplicate") || detail.toLowerCase().includes("unique")
-        ? "That username is already in use. Please choose another."
-        : detail || "We could not create your account. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -197,11 +142,6 @@ export default function LoginForm() {
   }
 
   return <>
-    <div className="auth-tabs" role="tablist" aria-label="Account access">
-      <button type="button" role="tab" aria-selected={mode === "signin"} className={mode === "signin" ? "active" : ""} onClick={() => switchMode("signin")}>Sign in</button>
-      <button type="button" role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "active" : ""} onClick={() => switchMode("signup")}>Create account</button>
-    </div>
-
     {enabledProviders.length > 0 && <>
       <div className="social-login">
         {socialProviders.filter(item => enabledProviders.includes(item.provider)).map(item =>
@@ -216,8 +156,7 @@ export default function LoginForm() {
     {!providerCheckComplete && <p className="muted auth-hint">Loading available sign-in options…</p>}
     {providerCheckComplete && enabledProviders.length === 0 && <p className="muted auth-hint">Social sign-in is not currently enabled for this project.</p>}
 
-    {mode === "signin" ? <>
-      <div className="auth-divider"><span>email magic link</span></div>
+<div className="auth-divider"><span>email magic link</span></div>
       <form onSubmit={sendMagicLink}>
         <label className="field" htmlFor="magic-email">Email address</label>
         <input className="input" id="magic-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
@@ -235,22 +174,7 @@ export default function LoginForm() {
         <button className="button submit" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in with password"}</button>
         <button className="text-action" type="button" disabled={busy} onClick={resetPassword}>Forgot password?</button>
       </form>
-    </> : <>
-      <div className="auth-divider"><span>create an account</span></div>
-      <form onSubmit={signUp}>
-        <label className="field" htmlFor="signup-username">Username</label>
-        <input className="input" id="signup-username" autoComplete="username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" value={username} onChange={event => setUsername(event.target.value)} placeholder="Choose a username" />
-        <p className="auth-field-hint">3–24 letters, numbers, or underscores. You can use it to sign in.</p>
-        <label className="field" htmlFor="signup-email">Email address</label>
-        <input className="input" id="signup-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
-        <label className="field" htmlFor="signup-password">Password</label>
-        <input className="input" id="signup-password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" />
-        <label className="field" htmlFor="signup-confirm">Confirm password</label>
-        <input className="input" id="signup-confirm" type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Enter your password again" />
-        <button className="button submit" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account"}</button>
-        <p className="auth-field-hint">We’ll send a verification link to your email before your first password sign-in.</p>
-      </form>
-    </>}
+
     {message && <p className="notice auth-message" role="status">{message}</p>}
   </>;
 }
