@@ -50,11 +50,20 @@ test("joins text parts from a multimodal chat completion", () => {
   }), "Invoice #100\nTotal: USD 75.00");
 });
 
+test("prefers Qwen 3.5 post-processed OCR text", () => {
+  assert.equal(parseQwenOcrText({
+    choices: [{ message: {
+      content: "",
+      ocr_result: { processed_text: "Invoice # BD-123\\nTotal: USD 135.00" },
+    } }],
+  }), "Invoice # BD-123\\nTotal: USD 135.00");
+});
+
 test("rejects a response without OCR text", () => {
   assert.throws(() => parseQwenOcrText({ choices: [] }), /OCR_INVALID_RESPONSE/);
 });
 
-test("builds the Virginia chat-completions endpoint and defaults to qwen-vl-ocr", async () => {
+test("builds the Virginia chat-completions endpoint and defaults to qwen3.5-ocr", async () => {
   await withOcrEnv({
     DOCUMENT_OCR_ENABLED: "true",
     DOCUMENT_OCR_API_KEY: "test-key",
@@ -63,7 +72,7 @@ test("builds the Virginia chat-completions endpoint and defaults to qwen-vl-ocr"
     assert.deepEqual(getOcrConfiguration(), {
       apiKey: "test-key",
       endpoint: "https://workspace.us-east-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
-      model: "qwen-vl-ocr",
+      model: "qwen3.5-ocr",
     });
   });
 });
@@ -91,8 +100,10 @@ test("sends a rendered page image to Qwen using OpenAI-compatible chat completio
     assert.equal(requestOptions.method, "POST");
     assert.equal(requestOptions.headers.Authorization, "Bearer test-key");
     const body = JSON.parse(requestOptions.body);
-    assert.equal(body.model, "qwen-vl-ocr");
-    assert.equal(body.messages[0].content[1].image_url.url, "https://storage.example.com/signed/one-page.png?token=temporary");
+    assert.equal(body.model, "qwen3.5-ocr");
+    assert.equal(body.messages[0].content[0].image_url.url, "https://storage.example.com/signed/one-page.png?token=temporary");
+    assert.equal(body.messages[0].content[0].min_pixels, 3072);
+    assert.equal(body.messages[0].content[0].max_pixels, 8388608);
   });
 });
 
