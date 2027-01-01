@@ -2,9 +2,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import UploadPanel from "@/components/UploadPanel";
+import DataPrivacyPanel from "@/components/DataPrivacyPanel";
 import { FREE_AI_PAGES_PER_DAY, getFreePagesRemaining, getStartOfUtcDayIso } from "@/lib/free-page-quota";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Dashboard", robots: { index: false, follow: false } };
 
 const jobStatusLabels: Record<string, string> = {
   uploaded: "Ready to process",
@@ -63,6 +64,7 @@ export default async function DashboardPage() {
         </div>
       </div>) : <p className="muted">No batches yet. Upload PDFs above to create your first batch.</p>}
     </section>
+    <DataPrivacyPanel email={user.email || "your account"} storageReady={Boolean(process.env.SUPABASE_SECRET_KEY)} />
     <p className="notice">Each account currently receives up to 10 successfully AI-processed pages free per day. The daily allowance resets at 00:00 UTC; unused pages do not roll over. No payment is required right now. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume this AI page allowance. Paid plans may be introduced as the service grows, with notice before any charges begin.</p>
   </main>;
 }

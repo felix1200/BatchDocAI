@@ -26,9 +26,15 @@ One page of daily free allowance or one paid credit is reserved per page before 
 
 Commercial invoices also extract editable line items (`description`, `quantity`, `unitPrice`, `taxRate`, `amount`) with page-level evidence. The default XLSX export includes a second `Line Items` sheet, and JSON exports include a `lineItems` array. The review workspace tracks `reviewed` separately from `corrected`, supports batch confirm for high-confidence fields, keyboard shortcuts, advisory invoice arithmetic checks (line totals vs subtotal, subtotal + tax vs total), and duplicate-invoice warnings across the current batch and earlier batches. Uploads are fingerprinted with SHA-256 so repeated PDFs prompt for confirmation before creating another batch.
 
-## Privacy and retention
+## Privacy, security, and retention
 
 Uploaded PDFs and derived page text, extraction results, and review data are stored privately and automatically deleted after 30 days (or sooner when you delete a batch). A daily Vercel Cron job calls `/api/cron/cleanup`, authenticated with `CRON_SECRET`, to purge expired batches and their storage objects. Sign-in emails can be delivered through Resend as the Supabase Auth custom SMTP provider (see `docs/PRODUCTION_SETUP.md`).
+
+Public trust pages are available at `/security` and `/dpa` (Data Processing Agreement template and subprocessor categories). In the dashboard, users can self-serve **Delete all documents** or **Delete account and all data**; both routes require a signed-in session, confirmation, and server-only admin storage access. See `docs/PRODUCTION_SETUP.md` for operational notes.
+
+## SEO and GEO
+
+The app publishes canonical metadata, Open Graph/Twitter cards, a generated `/og-image.png`, JSON-LD structured data (Organization, WebSite, SoftwareApplication, FAQPage), `/robots.txt`, `/sitemap.xml`, and an LLM-readable `/llms.txt`. Public marketing, solution, trust, and legal pages are indexable; private dashboard, billing, auth, and API routes are excluded. Set `NEXT_PUBLIC_APP_URL` to the canonical production domain before launch.
 
 ## Infrastructure
 

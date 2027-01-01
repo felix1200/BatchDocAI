@@ -1,9 +1,20 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
-  const host = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+  const base = getSiteUrl();
+  const disallow = ["/dashboard", "/api", "/auth", "/billing"];
+  const allow = "/";
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/dashboard", "/api", "/auth"] },
-    ...(host ? { sitemap: `${host.replace(/\/$/, "")}/sitemap.xml` } : {}),
+    rules: [
+      { userAgent: "*", allow, disallow },
+      {
+        userAgent: ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "PerplexityBot", "Google-Extended"],
+        allow,
+        disallow,
+      },
+    ],
+    sitemap: `${base}/sitemap.xml`,
+    host: base,
   };
 }

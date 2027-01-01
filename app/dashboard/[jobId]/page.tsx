@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isExtractionProviderConfigured } from "@/lib/extraction/provider";
@@ -11,6 +12,8 @@ import DeleteBatchButton from "@/components/DeleteBatchButton";
 import RetryBatchButton from "@/components/RetryBatchButton";
 import { FREE_AI_PAGES_PER_DAY, getFreePagesRemaining, getStartOfUtcDayIso } from "@/lib/free-page-quota";
 import { parseAmount } from "@/lib/validation/arithmetic";
+
+export const metadata: Metadata = { title: "Batch workspace", robots: { index: false, follow: false } };
 
 type DashboardField = {
   id: string;

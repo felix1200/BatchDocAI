@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export const metadata = { title: "Payment received" };
+export const metadata = { title: "Payment received", robots: { index: false, follow: false } };
 
 export default function BillingSuccessPage() {
   return <main className="dashboard">

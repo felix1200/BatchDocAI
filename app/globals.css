@@ -170,3 +170,36 @@
 .review-field-reviewed{background:#fbfefc}
 .review-input-row{display:flex;gap:8px;align-items:center}
 .review-input-row .small-button{flex:0 0 auto}
+
+/* Trust pages, SEO content, and data deletion controls */
+.skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:#fff;color:var(--ink);padding:10px 14px;border:1px solid var(--line);border-radius:8px}
+.skip-link:focus{left:16px;top:12px}
+.text-link{color:var(--blue);font-weight:650;text-decoration:none}
+.text-link:hover{text-decoration:underline}
+.info-card .text-link{display:inline-block;margin-top:12px;font-size:13px}
+.site-footer{display:grid;gap:20px;text-align:left;padding:36px max(24px,calc((100vw - 1120px)/2));}
+.footer-inner{display:flex;justify-content:space-between;gap:36px;flex-wrap:wrap}
+.footer-summary{max-width:360px}
+.footer-brand{font-size:19px}
+.footer-summary p{margin:8px 0 0;line-height:1.65;color:var(--muted);font-size:13px}
+.site-footer nav{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-start;max-width:620px}
+.site-footer nav a{font-size:13px}
+.footer-bottom{padding-top:16px;border-top:1px solid var(--line);font-size:12px;color:#8791a2}
+.faq-list{display:grid;gap:10px;margin-top:24px}
+.faq-item{border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 18px}
+.faq-item summary{cursor:pointer;padding:16px 0;font-weight:700;font-size:15px}
+.faq-item p{margin:0 0 16px;color:var(--muted);line-height:1.7;font-size:14px}
+.legal-table{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:14px;line-height:1.65}
+.legal-table th,.legal-table td{text-align:left;vertical-align:top;padding:10px 12px;border:1px solid var(--line)}
+.legal-table th{width:220px;background:#f8faff;font-weight:700;color:var(--ink)}
+.legal-table td{color:var(--muted)}
+.danger-actions{display:grid;gap:14px;margin-top:18px}
+.danger-action{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;padding:16px;border:1px solid #f0c9c9;border-radius:12px;background:#fff}
+.danger-action>div:first-child{flex:1;min-width:240px}
+.danger-action p{margin:6px 0 0;font-size:13px;line-height:1.6}
+.confirm-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.confirm-stack{display:grid;gap:6px;min-width:240px;max-width:320px}
+.confirm-stack label{font-size:12px}
+.danger-button{background:#b42318;color:#fff;padding:11px 18px;border-radius:9px;font-weight:650;border:0;cursor:pointer}
+.danger-button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){.legal-table th{width:40%}.footer-inner{flex-direction:column}.danger-action{flex-direction:column}.confirm-stack{width:100%;max-width:none}}

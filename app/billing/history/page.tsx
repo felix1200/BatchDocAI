@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Payment history" };
+export const metadata = { title: "Payment history", robots: { index: false, follow: false } };
 
 export default async function BillingHistoryPage() {
   const supabase = await createClient();

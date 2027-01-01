@@ -165,3 +165,12 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 
 
 - Supabase production migration `20261223012351_increase_free_ai_pages_to_ten` (repository file `supabase/migrations/20261222010000_increase_free_ai_pages_to_ten.sql`) was successfully applied. The database RPC now reserves against the 10-page account lifetime allowance; existing usage is preserved.
+
+## Trust pages, self-serve deletion, and launch SEO/GEO (2027-01-01)
+
+- Added public `/security` (Security and Trust) and `/dpa` (Data Processing Agreement template) pages, linked from the header, footer, homepage, pricing, contact, and legal pages. They describe private storage, RLS, signed access, processing transparency, subprocessor categories, 30-day retention, and deletion controls without publishing individual AI/OCR subprocessor names.
+- Added dashboard **Your data & account** controls with two self-serve actions: **Delete all documents** (`DELETE /api/account/documents`) and **Delete account and all data** (`DELETE /api/account`). Both require `{ "confirm": "DELETE" }`, use the existing per-batch deletion locks (HTTP 409 while a batch is processing, finalizing, or running OCR), and remove private storage objects under both the user prefix and `ocr-tmp/` prefix. Account deletion also deletes the Supabase Auth user (cascading profile, credit, payment order, and document records) and signs out the local session.
+- Privacy Policy, Terms, Contact, Pricing, and Refunds pages updated for self-serve deletion, consistent January 1, 2027 effective dates, and security/DPA links. Homepage copy updated to the daily 10-page UTC allowance and includes visible FAQ content.
+- Launch polish: security headers in `next.config.ts`; custom 404 and error pages; `/icon.svg`; generated `/og-image.png`; `noindex` on dashboard, batch workspace, billing, and login pages; robots disallow `/dashboard`, `/api`, `/auth`, `/billing`.
+- SEO/GEO: canonical and Open Graph/Twitter metadata helper, Organization/WebSite JSON-LD in the root layout, SoftwareApplication and FAQPage JSON-LD on the homepage, expanded sitemap with security/DPA/solution pages, AI-crawler-friendly robots rules, and `/llms.txt` summary for generative engines.
+- Self-serve deletion is implemented in application code and requires no new database migration; it relies on `SUPABASE_SECRET_KEY` being configured. Production acceptance should still run the deletion flow with a disposable account and confirm bucket objects are gone.

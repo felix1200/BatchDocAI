@@ -108,7 +108,27 @@ curl -H "Authorization: Bearer $CRON_SECRET" https://YOUR_DOMAIN/api/cron/cleanu
 
 Each run processes up to 25 expired batches (private PDFs, temporary OCR images, page text, extraction results, and job records); if you have more expired batches, run the endpoint more often or increase `DELETE_BATCH_SIZE`. Access does not expose any document data.
 
-## 8. Deployment and acceptance checks
+## 8. Trust pages, self-serve deletion, and SEO/GEO
+
+The public trust and discovery pages are code-driven and require no extra environment variables beyond `NEXT_PUBLIC_APP_URL` and the legal contact values:
+
+- `/security` — security and trust overview (private storage, RLS, signed links, processing transparency, retention, deletion controls, responsible disclosure).
+- `/dpa` — Data Processing Agreement template with processing details, subprocessor categories, breach notification, deletion, and transfer terms. Business customers can request a countersigned copy and current subprocessor list via `SUPPORT_EMAIL`.
+- `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og-image.png` — crawler rules, sitemap including all public pages, an LLM-readable site summary, and the social preview image.
+- `/` includes Organization, WebSite, SoftwareApplication, and FAQPage JSON-LD matching the visible FAQ content.
+- Private pages (`/dashboard`, batch workspace, `/billing/*`, `/login`) are marked `noindex`; robots also disallows `/dashboard`, `/api`, `/auth`, and `/billing`.
+- Security response headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS) are configured in `next.config.ts`.
+
+Self-serve data deletion is in the dashboard under **Your data & account**:
+
+- `DELETE /api/account/documents` removes all of the signed-in user's batches, private PDFs, OCR temporary objects, page text, extractions, line items, and review data while keeping the account and credit balance.
+- `DELETE /api/account` removes all private storage objects for the user and deletes the Supabase Auth user, which cascades profiles, credit records, payment orders, and document records. Limited payment event/reconciliation logs may remain with their user link removed where required for financial or security records.
+- Both endpoints require a signed-in session and a JSON body `{ "confirm": "DELETE" }`, acquire the same deletion locks as the per-batch delete route, and return HTTP 409 if a batch is actively processing, finalizing, or running OCR.
+- Both endpoints require `SUPABASE_SECRET_KEY` (the server-only admin client). The account deletion endpoint signs out the local session after deleting the Auth user.
+
+Canonical URLs, Open Graph URLs, the sitemap, robots.txt, and llms.txt use `NEXT_PUBLIC_APP_URL` when set (falling back to the Vercel production URL). Set `NEXT_PUBLIC_APP_URL` to the final `https://` custom domain before the production launch so search and social previews use the right host.
+
+## 9. Deployment and acceptance checks
 
 After setting the environment variables, redeploy the Vercel production environment and open:
 
@@ -133,9 +153,13 @@ Before serving customers, test:
 3. Source-page evidence, manual corrections, CSV, XLSX, and JSON exports.
 4. AI failure and retry exhaustion; verify only completed pages are charged and failed pages restore the free allowance.
 5. Batch deletion; confirm PDFs and derived document data are removed.
-6. When paid launch is enabled: successful Waffo checkout and duplicate webhook delivery; partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
+6. Self-serve **Delete all documents** with a test account; confirm batches and bucket objects under the user's prefix and `ocr-tmp/` prefix are removed while the account can still sign in.
+7. Self-serve **Delete account and all data** with a disposable test account; confirm the Auth user, batches, and storage objects are removed and the login no longer works.
+8. Public discovery and trust pages: `/security`, `/dpa`, `/privacy`, `/terms`, `/refunds`, `/contact`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og-image.png`, and `/api/health` return expected content/status; confirm `canonical` and Open Graph URLs use your production domain.
+9. Security headers are present (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, HSTS) and private pages are `noindex`.
+10. When paid launch is enabled: successful Waffo checkout and duplicate webhook delivery; partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
 
-## 9. Important operational limits
+## 10. Important operational limits
 
 - 20 files per batch.
 - 30 MB per PDF.
