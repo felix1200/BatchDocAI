@@ -74,13 +74,13 @@ export default function UploadPanel() {
     <ol className="upload-steps">
       <li><strong>Choose PDF files</strong> using the file picker below.</li>
       <li><strong>Confirm the document type</strong> for each file (Invoice, Contract, or Purchase Order).</li>
-      <li><strong>Click Upload PDFs.</strong> You will be taken to the batch workspace where text is prepared automatically.</li>
+      <li><strong>Click Upload PDFs.</strong> You will be taken to the batch workspace where processing starts automatically.</li>
     </ol>
     <input type="file" accept="application/pdf,.pdf" multiple disabled={busy} onChange={e=>{const selected=Array.from(e.target.files||[]);setFiles(selected);setDocumentTypes(selected.map(file=>detectDocumentType(file.name)));setResult(null);}} />
     {files.map((file,index)=><div className="sheet-row" key={`${file.name}-${file.size}-${index}`}><div><strong>{file.name}</strong><small className="muted"> · Choose document type</small></div><select aria-label={`Document type for ${file.name}`} disabled={busy} value={documentTypes[index]||"unknown"} onChange={e=>setDocumentTypes(current=>current.map((value,i)=>i===index?e.target.value as DocumentType:value))}>{DOCUMENT_TYPES.map(type=><option key={type} value={type}>{type.replaceAll("_"," ")}</option>)}</select></div>)}
     <div className="actions"><button className="button" type="button" disabled={busy || !files.length} onClick={upload}>{busy ? "Working…" : "Upload PDFs"}</button></div>
     {message && <p className="notice" role="status">{message}</p>}
     {result?.error && <p role="alert" className="notice">{result.error}</p>}
-    {result?.jobId && <p role="status" className="notice">Upload complete: {result.totalFiles} files, {result.totalPages} pages. Estimated credits: {result.estimatedCredits}. Job {result.jobId.slice(0,8)}. Automatic text extraction will start on the batch details page; AI extraction stays paused until you start it in Step 3. No credits have been charged yet.</p>}
+    {result?.jobId && <p role="status" className="notice">Upload complete: {result.totalFiles} files, {result.totalPages} pages. Job {result.jobId.slice(0,8)}. Processing (text extraction, OCR if needed, and AI field extraction) starts automatically on the batch page. No credits have been charged yet.</p>}
   </section>;
 }

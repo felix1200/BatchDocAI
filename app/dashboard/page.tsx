@@ -44,9 +44,8 @@ export default async function DashboardPage() {
       <div className="eyebrow">How it works</div>
       <ol className="quick-steps">
         <li><span className="quick-step-number">1</span><div><strong>Upload PDFs</strong><p className="muted">Select your PDFs and confirm each document type.</p></div></li>
-        <li><span className="quick-step-number">2</span><div><strong>Prepare text</strong><p className="muted">Selectable text extraction and OCR start automatically and are free.</p></div></li>
-        <li><span className="quick-step-number">3</span><div><strong>Extract fields</strong><p className="muted">Click Start AI extraction (first 10 pages per account free) or use optional free rules.</p></div></li>
-        <li><span className="quick-step-number">4</span><div><strong>Review & export</strong><p className="muted">Check suggested values, save corrections, and download Excel, CSV, or JSON.</p></div></li>
+        <li><span className="quick-step-number">2</span><div><strong>Automatic processing</strong><p className="muted">Text extraction, OCR if needed, and AI field extraction run automatically. Watch the progress bar.</p></div></li>
+        <li><span className="quick-step-number">3</span><div><strong>Review & export</strong><p className="muted">Check suggested values side by side with the source, save corrections, and download Excel, CSV, or JSON.</p></div></li>
       </ol>
     </section>
     <UploadPanel />
