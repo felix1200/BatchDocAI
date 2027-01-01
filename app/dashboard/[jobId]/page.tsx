@@ -110,7 +110,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <h2>Uploaded files</h2>
       <BatchFilesList jobId={jobId} files={typedFiles} />
     </section>
-    <ExtractTextPanel jobId={jobId} ocrEnabled={ocrEnabled} aiEnabled={aiEnabled} storageReady={storageReady} files={typedFiles.map(file => ({
+    <ExtractTextPanel jobId={jobId} jobStatus={job.status} ocrEnabled={ocrEnabled} aiEnabled={aiEnabled} storageReady={storageReady} files={typedFiles.map(file => ({
       id: file.id,
       original_filename: file.original_filename,
       page_count: file.page_count,
@@ -123,7 +123,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       page_count: file.page_count,
       document_pages: file.document_pages || [],
     }))} />
-    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} />
+    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} paidLaunchEnabled={process.env.BATCHDOC_PAID_LAUNCH_ENABLED === "true"} />
     <section className="panel">
       <div className="actions" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <h2>Extracted fields</h2>
@@ -135,7 +135,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=csv`}>Summary CSV</a>
         </div>
       </div>
-      <ReviewFields jobId={jobId} fields={reviewFields} />
+      <ReviewFields jobId={jobId} fields={reviewFields} ocrEnabled={ocrEnabled} />
     </section>
     <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. Each account currently receives its first 10 successfully AI-processed pages free. No payment is required right now. We may introduce paid plans as the service grows, with notice before any charges begin. All extracted fields require human review.</p>
   </main>;

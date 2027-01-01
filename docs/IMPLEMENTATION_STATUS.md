@@ -1,6 +1,6 @@
 # BatchDoc AI implementation and acceptance status
 
-Last updated: 2026-12-22
+Last updated: 2027-01-01
 
 ## Current application
 
@@ -8,7 +8,7 @@ BatchDoc AI is a Next.js 15 / TypeScript application using Supabase Auth, Postgr
 
 Implemented application workflows:
 
-- Email magic-link authentication, user dashboard, batch list, and batch detail pages.
+- Email magic-link authentication, optional social OAuth sign-in (only providers enabled in Supabase Auth are displayed), username/password sign-in with password reset, user dashboard, batch list, and batch detail pages.
 - Batch upload of up to 20 PDF files; 30 MB per file, 100 pages per file, and 500 pages per batch.
 - Direct signed uploads to the private `private-documents` bucket.
 - Server-side finalization verifies the uploaded object, actual byte size, PDF readability, encryption state, and actual page count before creating file/page records.
@@ -49,11 +49,15 @@ A non-destructive browser smoke test was run against `https://batchdoc-ai.vercel
 | `/refunds` | HTTP 200; rendered |
 | `/contact` | HTTP 200; rendered |
 | `/login` | HTTP 200; rendered |
-| `/signup` | HTTP 200; rendered |
+| `/signup` | No longer a route; account creation happens from `/login` (magic link creates the account) |
 | `GET /api/health` | HTTP 200 at test time; configuration checks showed core server secret, AI, OCR, and legal contact were not configured |
 | `GET /api/documents/upload` | HTTP 405, expected because upload requires POST |
 
 This smoke test did not authenticate, upload a file, create records, call AI/OCR providers, or change production data. Public-page rendering is verified; the authenticated document lifecycle still requires end-to-end acceptance with test PDFs.
+
+### Health endpoint observation (2027-01-01)
+
+`GET https://batchdoc-ai.vercel.app/api/health` returned HTTP 200 with `mode: "free-access"`, `checks.coreReady`, `checks.aiExtractionReady`, `checks.ocrReady`, `checks.legalContactConfigured`, `checks.processingReady`, and `checks.launchReady` all `true`. This confirms that the expected server environment variables are present and enabled in the deployed environment; it does not prove live AI/OCR provider calls succeed or that the latest database migration is applied.
 
 The health endpoint distinguishes core processing readiness from full launch readiness:
 - `coreReady`: public Supabase configuration and server-only `SUPABASE_SECRET_KEY` are present.
@@ -91,7 +95,7 @@ The provider must support OpenAI-compatible Chat Completions JSON mode. Use an a
 - `DOCUMENT_OCR_BASE_URL=https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`
 - `DOCUMENT_OCR_MODEL=qwen3.5-ocr`
 
-OCR uses the Qwen3.5-OCR Responses API. Each OCR request creates a one-page PDF from the original, stores it temporarily in the private bucket, and sends a short-lived signed URL to the provider. Results are mapped to the original page; temporary files are deleted after processing. Each page has up to three attempts. OCR does not deduct BatchDoc credits, but the provider may charge the operator. Environment readiness does not prove that a live provider request succeeds; live OCR still requires synthetic-PDF acceptance testing.
+OCR uses the Qwen3.5-OCR OpenAI-compatible Chat Completions endpoint (`/chat/completions`, appended to `DOCUMENT_OCR_BASE_URL` when absent). Each OCR request renders the missing page to a temporary PNG, stores it in the private bucket under `ocr-tmp/`, and sends a short-lived signed image URL to the provider as an `image_url` content part. Results are mapped to the original page; temporary PNGs are deleted after processing. Each page has up to three provider attempts. OCR does not deduct BatchDoc credits or the free AI page allowance, but the provider may charge the operator. Environment readiness does not prove that a live provider request succeeds; live OCR still requires synthetic-PDF acceptance testing.
 
 ### Public legal/contact information
 
@@ -103,18 +107,19 @@ These values populate public legal/contact pages and should be real before accep
 
 ## Test coverage and known validation gaps
 
-Automated tests cover document field rules, evidence checks, unknown document types, CSV safety, XLSX structure, configuration helpers, and the Qwen OCR Responses API request contract (endpoint, model, OCR task, HTTPS enforcement, response parsing, and provider errors). CI also runs TypeScript checking and a production build.
+Automated tests cover document field rules, evidence checks, unknown document types, CSV safety, XLSX structure, free-page quota calculations, configuration helpers, PDF.js text extraction/rendering smoke tests, and the Qwen OCR Chat Completions request contract (endpoint normalization, image_url payload and model, HTTPS enforcement, response parsing including `ocr_result.processed_text`, and sanitized provider errors). CI also runs lint, TypeScript checking, and a production build.
 
 Still requiring end-to-end validation:
 
 1. Authenticated upload and server-side finalization with real PDFs.
 2. Selectable-text extraction and rule suggestions on a text PDF.
-3. OCR on an image-only PDF with a configured Qwen3.5-OCR key and Responses API endpoint.
+3. OCR on an image-only PDF with a configured Qwen3.5-OCR key and Chat Completions endpoint (rendered PNG + signed URL).
 4. AI extraction with a configured provider key, including evidence validation and preservation of user corrections.
 5. Manual field edits followed by CSV, JSON, and XLSX export; open the XLSX in Excel or LibreOffice.
 6. Batch deletion and confirmation that the private storage objects and database rows are removed.
 7. Upload cancellation, including cleanup of unfinalized files and temporary OCR objects.
 8. Retry and resume behavior after an interrupted processing request.
+9. Username/password sign-in and the profile-creation trigger after confirming `supabase/migrations/20261222190000_add_username_password_auth.sql` has been applied to the live Supabase project.
 
 Synthetic test PDFs should be used; do not upload real customer documents during QA.
 
@@ -123,7 +128,7 @@ Synthetic test PDFs should be used; do not upload real customer documents during
 - Application tables have RLS enabled.
 - Private storage policies limit authenticated users to their own UUID-prefixed paths.
 - Server-only privileged RPCs are not executable by anon/authenticated roles.
-- The consolidated `supabase/schema.sql` is a bootstrap snapshot reconstructed from the live catalog; it has not yet been validated on a disposable fresh Supabase project.
+- The consolidated `supabase/schema.sql` is a bootstrap snapshot reconstructed from the live catalog on 2026-12-15. It is missing later changes from `supabase/migrations/` (for example the `profiles.username` column and trigger, and the free-page allowance columns/RPC). It has not been validated on a disposable fresh Supabase project; treat `supabase/migrations/` as the source of truth for changes after that snapshot.
 - Never expose `SUPABASE_SECRET_KEY`, AI keys, OCR keys, or payment secrets through `NEXT_PUBLIC_*` variables.
 
 ## Scope note
@@ -153,4 +158,4 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 - Owner confirmed the selected AI and OCR services. The production environment still needs to be inspected and live synthetic-PDF calls must pass; provider selection confirmation alone does not prove production credentials or successful API calls.
 
 
-- Supabase production migration `20261223012351_increase_free_ai_pages_to_ten` was successfully applied. The database RPC now reserves against the 10-page account lifetime allowance; existing usage is preserved.
+- Supabase production migration `20261223012351_increase_free_ai_pages_to_ten` (repository file `supabase/migrations/20261222010000_increase_free_ai_pages_to_ten.sql`) was successfully applied. The database RPC now reserves against the 10-page account lifetime allowance; existing usage is preserved.

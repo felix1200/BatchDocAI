@@ -7,27 +7,17 @@ The BatchDoc AI Supabase project is provisioned independently from all other pro
 - Project URL: `https://pygtnjgatzowvcbziihz.supabase.co`
 - Private Storage bucket: `private-documents` (PDF-only, 30 MB object limit)
 
-## Live migration history
+## Migrations
 
-The following migrations are already applied to the live project:
+The repository's `supabase/migrations/` directory contains the incremental changes applied after the 2026-12-15 snapshot (OCR/AI processing state, Waffo amount validation and refunds, reconciliation issues, scanned-PDF OCR, free AI page allowance, upload/deletion/finalization locks, username/password auth). Earlier 2026-12-14/15 migrations (`initial_document_platform`, `harden_user_write_policies`, `restrict_payment_event_access`, atomic credit reservation/settlement, upload validation, service-role restrictions) were reconstructed into `schema.sql`; their original individual SQL files are not in the repository.
 
-- `20261214090908_initial_document_platform`
-- `20261214100457_harden_user_write_policies`
-- `20261214100539_restrict_payment_event_access`
-- `20261215010913_atomic_credit_reservation_and_settlement`
-- `20261215011028_atomic_credit_reservation_and_settlement`
-- `20261215011056_validate_upload_batch_before_credit_reservation`
-- `20261215011345_restrict_credit_reservation_to_server`
-
-The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, and processing events. RLS is enabled on all application tables.
+The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, processing events, and payment reconciliation issues. RLS is enabled on all application tables.
 
 ## Reconstructed bootstrap snapshot
 
-`schema.sql` is a reconstructed, consolidated bootstrap snapshot of the live schema, policies, auth trigger, credit RPCs, and private Storage bucket/policies.
+`schema.sql` is a consolidated snapshot reconstructed from the live catalog on 2026-12-15, with some later function definitions appended. It is not a complete substitute for the migrations directory: it is missing later changes such as the `profiles.username` column/trigger and the free-page allowance columns and RPC version.
 
-**Important:** this file is intended only for provisioning a fresh Supabase project. It is not an incremental migration and must not be run against the existing live project. It has been reconstructed from catalog metadata and function definitions, but has not yet been validated by applying it to a disposable fresh Supabase project. Treat it as a reviewed starting point, not as a verified one-click migration.
-
-The historical migration filenames above are retained as a record of what was applied to the live project. Their original individual SQL files were not recovered.
+**Important:** this file is intended only for provisioning a fresh Supabase project. It is not an incremental migration and must not be run against the existing live project. It has not been validated by applying it to a disposable fresh Supabase project. For a fresh project, treat `schema.sql` as a starting point and then apply `supabase/migrations/*.sql` in filename order (or regenerate a verified snapshot from the live catalog); verify the result before relying on it.
 
 ## Security invariants
 

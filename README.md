@@ -4,21 +4,23 @@ BatchDoc AI is a Next.js application for batch PDF intake, scanned-document OCR,
 
 ## Product workflow
 
-1. Sign in with Supabase email magic link.
+1. Sign in with Supabase email magic link, username/password, or an enabled social provider (the login page only shows social providers enabled in Supabase Auth).
 2. Upload up to 20 PDF files per batch (30 MB and 100 pages per file; 500 pages per batch).
 3. Extract selectable PDF text for free.
-4. Recognize scanned/image-only pages with the configured Qwen3.5-OCR provider through the Responses API.
+4. Recognize scanned/image-only pages with the configured Qwen3.5-OCR provider through the OpenAI-compatible Chat Completions API (each page is rendered to a temporary PNG in private storage and sent to the provider as a short-lived signed image URL).
 5. Run AI-assisted field extraction for commercial invoices, purchase orders, and business contracts.
 6. Review source-page evidence, correct fields, and export detailed or per-document CSV/XLSX/JSON results.
 7. Delete completed or failed batches, including private PDFs and derived page data.
 
-AI fields are suggestions and always require human review. The current AI adapter supports OpenAI-compatible Chat Completions endpoints with JSON mode. OCR uses the Qwen3.5-OCR Responses API. AI extraction and OCR are independently configured with server-side environment variables.
+AI fields are suggestions and always require human review. The current AI adapter supports OpenAI-compatible Chat Completions endpoints with JSON mode. OCR uses the Qwen3.5-OCR Chat Completions endpoint with image input. AI extraction and OCR are independently configured with server-side environment variables.
 
 ## Billing
 
-Waffo Pancake authenticated checkout is integrated. The server creates a local order tied to the exact configured Waffo product, and only a signature-verified order.completed webhook can grant credits. refund.succeeded notifications reverse credits proportionally. If refunded credits have already been spent, the account records debt and future purchases or processing refunds repay that debt first.
+BatchDoc AI currently runs as a free beta: every account receives a one-time allowance of 10 successfully AI-processed pages. Paid checkout is disabled unless `BATCHDOC_PAID_LAUNCH_ENABLED=true` is explicitly configured.
 
-One credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page credits are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
+Waffo Pancake authenticated checkout is integrated behind that opt-in flag. The server creates a local order tied to the exact configured Waffo product, and only a signature-verified order.completed webhook can grant credits. refund.succeeded notifications reverse credits proportionally. If refunded credits have already been spent, the account records debt and future purchases or processing refunds repay that debt first.
+
+One page of free allowance or one paid credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page reservations are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
 
 ## Infrastructure
 
@@ -27,8 +29,8 @@ One credit is reserved per page before AI extraction and only successfully compl
 - Vercel deployment.
 - Waffo Pancake payment checkout and webhook verification.
 - OpenAI-compatible AI extraction provider (configurable).
-- Qwen3.5-OCR provider via the OpenAI-compatible Responses API (configurable).
-- Request-driven resumable processing; one file or OCR chunk is processed per bounded request. No always-on worker is required.
+- Qwen3.5-OCR provider via the OpenAI-compatible Chat Completions API with image input (configurable).
+- Request-driven resumable processing; one AI file or one OCR page is processed per bounded request. No always-on worker is required.
 
 ## Local development
 

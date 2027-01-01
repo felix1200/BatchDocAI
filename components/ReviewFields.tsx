@@ -15,7 +15,7 @@ const typeLabels:Record<string,string> = {
   unknown:"Unknown",
 };
 
-export default function ReviewFields({jobId,fields}:{jobId:string;fields:ReviewField[]}) {
+export default function ReviewFields({jobId,fields,ocrEnabled}:{jobId:string;fields:ReviewField[];ocrEnabled:boolean}) {
   const router=useRouter();
   const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(fields.map(f=>[f.id,f.value])));
   useEffect(()=>{setValues(Object.fromEntries(fields.map(f=>[f.id,f.value])));},[fields]);
@@ -46,7 +46,7 @@ export default function ReviewFields({jobId,fields}:{jobId:string;fields:ReviewF
     finally {setBusy(false);}
   }
 
-  if(!fields.length) return <p className="muted">No field suggestions yet. Extract selectable PDF text first, then use “Suggest fields” above. Scanned PDFs require OCR, which is not enabled.</p>;
+  if(!fields.length) return <p className="muted">No field suggestions yet. Extract selectable PDF text first, then use “Suggest fields” above.{ocrEnabled?" For scanned pages, run OCR first.":" Scanned PDFs require OCR, which is not configured."}</p>;
 
   return <div>
     <div className="actions" style={{justifyContent:"space-between",flexWrap:"wrap",marginBottom:16}}>

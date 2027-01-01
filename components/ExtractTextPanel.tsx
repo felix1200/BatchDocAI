@@ -16,7 +16,7 @@ type FileInput = {
   page_count: number;
   document_pages: PageInput[];
 };
-type Props = { jobId: string; files: FileInput[]; ocrEnabled: boolean; aiEnabled: boolean; storageReady: boolean };
+type Props = { jobId: string; jobStatus: string; files: FileInput[]; ocrEnabled: boolean; aiEnabled: boolean; storageReady: boolean };
 
 function chunks<T>(items: T[], size: number) {
   const result: T[][] = [];
@@ -24,7 +24,7 @@ function chunks<T>(items: T[], size: number) {
   return result;
 }
 
-export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, storageReady }: Props) {
+export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, aiEnabled, storageReady }: Props) {
   const autoStarted = useRef(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -151,7 +151,7 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, 
 
 
   async function autoProcess() {
-    if (autoStarted.current || busy || !storageReady) return;
+    if (autoStarted.current || busy || !storageReady || jobStatus !== "uploaded") return;
     autoStarted.current = true;
     setBusy(true);
     setError("");
@@ -171,7 +171,10 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, 
         }
       }
       if (ocrEnabled) {
-        for (const file of files) {
+        const filesNeedingOcr = files.filter(file =>
+          (file.document_pages || []).some(page => !page.extracted_text?.trim() && (page.ocr_attempts || 0) < 3)
+        );
+        for (const file of filesNeedingOcr) {
           let done = false;
           let calls = 0;
           while (!done && calls < 100) {
@@ -217,10 +220,10 @@ export default function ExtractTextPanel({ jobId, files, ocrEnabled, aiEnabled, 
   }
 
   useEffect(() => {
-    if (!autoStarted.current && storageReady) void autoProcess();
-    // The job id is the stable trigger; the ref prevents duplicate runs after refreshes.
+    if (!autoStarted.current && storageReady && jobStatus === "uploaded") void autoProcess();
+    // Only freshly uploaded batches start automatically; the ref prevents duplicate runs after refreshes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobId]);
+  }, [jobId, jobStatus, storageReady]);
 
   return <section className="panel">
     <h2>PDF text extraction & OCR</h2>

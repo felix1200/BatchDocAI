@@ -6,8 +6,11 @@ import type { Provider } from "@supabase/supabase-js";
 import { fetchConfiguredOAuthProviders, type BatchDocOAuthProvider } from "@/lib/supabase/auth-providers";
 import { createClient } from "@/lib/supabase/client";
 
-const APP_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://batchdoc-ai.vercel.app").replace(/\/$/, "");
-const AUTH_CALLBACK_URL = `${APP_URL}/auth/callback`;
+function getAppUrl() {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/$/, "");
+  if (configured) return configured;
+  return typeof window !== "undefined" ? window.location.origin : "https://batchdoc-ai.vercel.app";
+}
 
 const socialProviders: { provider: BatchDocOAuthProvider; label: string }[] = [
   { provider: "google", label: "Google" },
@@ -58,7 +61,7 @@ export default function LoginForm() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider as Provider,
         options: {
-          redirectTo: AUTH_CALLBACK_URL,
+          redirectTo: `${getAppUrl()}/auth/callback`,
           queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
         },
       });
@@ -113,7 +116,7 @@ export default function LoginForm() {
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim(),
-        options: { emailRedirectTo: AUTH_CALLBACK_URL },
+        options: { emailRedirectTo: `${getAppUrl()}/auth/callback` },
       });
       setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
     } catch {
@@ -133,7 +136,7 @@ export default function LoginForm() {
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
-        redirectTo: `${APP_URL}/auth/callback?next=/auth/reset-password`,
+        redirectTo: `${getAppUrl()}/auth/callback?next=/auth/reset-password`,
       });
       setMessage(error ? error.message : "If an account exists for this email, a password reset link has been sent.");
     } finally {

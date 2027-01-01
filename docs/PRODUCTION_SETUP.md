@@ -21,9 +21,11 @@ Do not put the Supabase secret key in a NEXT_PUBLIC_* variable.
 
 These values are displayed on Contact, Privacy, Terms, and Refund Policy pages. The health endpoint will not report launch readiness without them.
 
-## 3. Waffo Pancake payments
+## 3. Waffo Pancake payments (only when paid launch is enabled)
 
-Set server-only credentials:
+Paid checkout is off by default. While `BATCHDOC_PAID_LAUNCH_ENABLED` is not `true`, BatchDoc AI runs as a free beta: `/api/billing/checkout` returns HTTP 410 and the pricing page advertises only the 10 free AI-processed pages per account. Enable payments only after all of the following are configured and tested.
+
+Set `BATCHDOC_PAID_LAUNCH_ENABLED=true` in addition to the server-only Waffo credentials:
 
 - WAFFO_MERCHANT_ID
 - WAFFO_PRIVATE_KEY
@@ -69,9 +71,9 @@ Set these server-only variables:
 - DOCUMENT_OCR_BASE_URL=https://{WorkspaceId}.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1
 - DOCUMENT_OCR_MODEL=qwen3.5-ocr
 
-Use the base URL for the Alibaba Cloud Model Studio workspace and region that owns the API key. The application calls the Responses API (the adapter appends /responses when it is not already present) and sends PDF input with document_parsing OCR options. Qwen3.5-OCR PDF input requires the Responses API; do not configure a Chat Completions endpoint.
+Use the OpenAI-compatible base URL for the Alibaba Cloud Model Studio workspace and region that owns the API key. The adapter calls the Chat Completions endpoint: it appends `/chat/completions` unless the configured URL already ends with it. HTTPS is required.
 
-Only pages without selectable text are sent for OCR. The application splits the original PDF into one-page temporary PDFs, stores them in the private Supabase bucket, and provides a short-lived read-only signed URL to the provider. OCR output is mapped back to the corresponding original page. Temporary files are deleted after the request, and each page is limited to three attempts. OCR does not consume BatchDoc credits, although the OCR provider may charge separately.
+Only pages without selectable text are sent for OCR. For each request the application renders the missing page to a temporary PNG, stores it in the private Supabase bucket, and sends a five-minute read-only signed image URL to the provider as an `image_url` content part. OCR output is mapped back to the corresponding original page. Temporary PNGs are deleted after the request, and each page is limited to three provider attempts. OCR does not consume BatchDoc credits or the free AI page allowance, although the OCR provider may charge separately.
 
 Use synthetic or otherwise authorized documents for testing. Review the provider's data retention, training, region, and contractual terms before sending confidential business documents.
 
@@ -82,21 +84,23 @@ After setting the environment variables, redeploy the Vercel production environm
 https://YOUR_DOMAIN/api/health
 
 The response includes:
-- checks.billingCredentials
-- checks.creditPackages
-- checks.extractionProviderEnabled
-- checks.ocrEnabled
+- checks.supabaseEnvironment, checks.supabaseAdmin, checks.coreReady
+- checks.extractionProviderCredentials, checks.extractionProviderEnabled, checks.aiExtractionReady
+- checks.ocrCredentials, checks.ocrEnabled, checks.ocrReady
 - checks.legalContactConfigured
-- checks.launchReady
+- checks.freeAccessMode, checks.paymentsEnabled
+- checks.processingReady, checks.launchReady
+- checks.mode (`free-access` or `billing-enabled`), checks.freeAiPagesPerAccount (10)
+
+These flags confirm environment presence and enable flags only; they do not prove that live AI/OCR provider calls succeed.
 
 Before serving customers, test:
 1. A selectable-text invoice, a scanned invoice, a purchase order, and a contract.
 2. A multi-file batch and a batch that needs more than one processing request.
 3. Source-page evidence, manual corrections, CSV, XLSX, and JSON exports.
-4. Successful Waffo checkout and duplicate webhook delivery.
-5. Partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
-6. AI failure and retry exhaustion; verify only completed pages are charged.
-7. Batch deletion; confirm PDFs and derived document data are removed.
+4. AI failure and retry exhaustion; verify only completed pages are charged and failed pages restore the free allowance.
+5. Batch deletion; confirm PDFs and derived document data are removed.
+6. When paid launch is enabled: successful Waffo checkout and duplicate webhook delivery; partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
 
 ## 7. Important operational limits
 
@@ -104,9 +108,9 @@ Before serving customers, test:
 - 30 MB per PDF.
 - 100 pages per PDF.
 - 500 pages per batch.
-- One AI credit per successfully completed page.
-- OCR and selectable-text extraction do not consume BatchDoc credits, but the third-party OCR provider may charge separately.
-- AI and OCR calls have bounded serverless timeouts. The Vercel project plan must permit the configured function duration.
+- One page of the one-time 10-page free AI allowance or one paid credit per successfully completed page; failed/unprocessed pages are restored during settlement.
+- OCR and selectable-text extraction do not consume BatchDoc credits or the free AI allowance, but the third-party OCR provider may charge separately.
+- AI and OCR calls have bounded serverless timeouts (45 s AI, 50 s OCR provider request, 60 s route `maxDuration`). The Vercel project plan must permit the configured function duration.
 - Processing is request-driven and resumable, not a permanently running queue worker.
 
 Do not expose any server-only key in client-side code or browser variables.
