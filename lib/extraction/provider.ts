@@ -29,9 +29,119 @@ function normalizeEvidence(value: string) {
   return value.replace(/\s+/g, " ").trim().toLocaleLowerCase("en-US");
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function normalizeDocumentType(value: unknown, fallback: ExtractionInput["documentType"]): ExtractionInput["documentType"] {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases: Record<string, ExtractionInput["documentType"]> = {
+    commercial_invoice: "commercial_invoice",
+    invoice: "commercial_invoice",
+    purchase_order: "purchase_order",
+    po: "purchase_order",
+    business_contract: "business_contract",
+    contract: "business_contract",
+    unknown: "unknown",
+  };
+  return aliases[normalized] || fallback;
+}
+
+function normalizeFieldEntry(entry: unknown, fallbackKey?: string): unknown {
+  const record = asRecord(entry);
+  if (!record) {
+    if (!fallbackKey) return entry;
+    return {
+      key: fallbackKey,
+      value: entry,
+      sourcePage: null,
+      evidence: null,
+      confidence: null,
+      reviewRequired: true,
+    };
+  }
+  const key = typeof record.key === "string" ? record.key : fallbackKey;
+  if (!key) return entry;
+  const rawConfidence = record.confidence;
+  const confidence = typeof rawConfidence === "string" && rawConfidence.trim() !== ""
+    ? Number(rawConfidence)
+    : rawConfidence;
+  const rawSourcePage = record.sourcePage;
+  const sourcePage = typeof rawSourcePage === "number" && Number.isInteger(rawSourcePage)
+    ? rawSourcePage
+    : typeof rawSourcePage === "string" && /^\d+$/.test(rawSourcePage.trim())
+      ? Number(rawSourcePage)
+      : null;
+  return {
+    key,
+    value: record.value === undefined ? null : record.value,
+    sourcePage,
+    evidence: typeof record.evidence === "string" ? record.evidence : null,
+    confidence: confidence === undefined ? null : confidence,
+    // AI output is always advisory and must be confirmed by a person.
+    reviewRequired: true,
+  };
+}
+
+/**
+ * Models sometimes return fields as an object map, omit optional keys, or wrap
+ * the payload. Normalize those common shape variations before strict validation
+ * so a benign formatting difference does not fail the whole batch.
+ */
+export function normalizeProviderOutput(value: unknown, input: ExtractionInput): unknown {
+  let candidate: Record<string, unknown>;
+  if (Array.isArray(value)) {
+    candidate = { documentType: input.documentType, fields: value, warnings: [] };
+  } else {
+    const record = asRecord(value);
+    if (!record) return value;
+    candidate = { ...record };
+    if (!("fields" in candidate)) {
+      for (const nestedKey of ["data", "result", "output"]) {
+        const nested = asRecord(candidate[nestedKey]);
+        if (nested && "fields" in nested) {
+          candidate = { ...candidate, ...nested };
+          break;
+        }
+      }
+    }
+  }
+
+  const rawFields = candidate.fields;
+  if (Array.isArray(rawFields)) {
+    candidate.fields = rawFields.map(entry => normalizeFieldEntry(entry));
+  } else if (rawFields === null || rawFields === undefined) {
+    candidate.fields = [];
+  } else {
+    const fieldMap = asRecord(rawFields);
+    if (fieldMap) {
+      candidate.fields = Object.entries(fieldMap).map(([key, entry]) => normalizeFieldEntry(entry, key));
+    }
+  }
+
+  candidate.documentType = normalizeDocumentType(candidate.documentType, input.documentType);
+  candidate.warnings = Array.isArray(candidate.warnings)
+    ? candidate.warnings.filter((warning): warning is string => typeof warning === "string")
+    : [];
+  return {
+    documentType: candidate.documentType,
+    fields: candidate.fields,
+    warnings: candidate.warnings,
+  };
+}
+
 export function validateProviderOutputForInput(value: unknown, input: ExtractionInput): ExtractionResult {
   if (input.documentType === "unknown") throw new Error("UNSUPPORTED_DOCUMENT_TYPE");
-  const result = ExtractionResultSchema.parse(value);
+  const parsed = ExtractionResultSchema.safeParse(normalizeProviderOutput(value, input));
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const path = issue?.path?.length ? issue.path.join(".") : "root";
+    throw new Error(`PROVIDER_INVALID_OUTPUT_${path}_${issue?.code || "invalid"}`.toUpperCase());
+  }
+  const result = parsed.data;
   if (result.documentType !== input.documentType) throw new Error("PROVIDER_DOCUMENT_TYPE_MISMATCH");
 
   const allowed = new Set(ALLOWED_FIELDS[input.documentType]);
@@ -111,8 +221,10 @@ export class OpenAICompatibleExtractionProvider implements ExtractionProvider {
       "Do not infer missing facts, calculate totals, normalize uncertain dates, or invent values.",
       "Return exactly one JSON object with keys: documentType, fields, warnings.",
       "documentType must exactly match the requested type.",
+      "fields must be a JSON array of field objects (never an object map), even if there is only one field.",
       "Only return the allowed field keys listed in the user message.",
-      "For each field return: key, value, sourcePage, evidence, confidence, reviewRequired.",
+      "For each field in the fields array return: key, value, sourcePage, evidence, confidence, reviewRequired.",
+      "Example shape: {\"documentType\":\"commercial_invoice\",\"fields\":[{\"key\":\"invoice_number\",\"value\":\"INV-123\",\"sourcePage\":1,\"evidence\":\"Invoice Number: INV-123\",\"confidence\":0.9,\"reviewRequired\":true}],\"warnings\":[]}.",
       "Use null for missing or ambiguous values. Every field must have reviewRequired=true.",
       "For every non-null value, sourcePage must identify the exact supplied page and evidence must be a short verbatim excerpt from that page.",
       "Keep date and amount values as strings exactly as printed. Do not convert currencies.",

@@ -77,7 +77,14 @@ const failureCodeMessages: Record<string, string> = {
   PROVIDER_RETURNED_UNSUPPORTED_FIELD: "The AI returned a field that is not allowed for this document type.",
   PROVIDER_DOCUMENT_TYPE_MISMATCH: "The AI returned a document type that does not match the selected type.",
   DOCUMENT_TEXT_TOO_LARGE_FOR_SINGLE_AI_REQUEST: "The extracted text is too large for one AI request.",
+  PROVIDER_INVALID_OUTPUT: "The AI returned JSON that does not match the expected field schema.",
 };
+
+function describeFailureCode(code: string) {
+  if (failureCodeMessages[code]) return failureCodeMessages[code];
+  if (code.startsWith("PROVIDER_INVALID_OUTPUT")) return failureCodeMessages.PROVIDER_INVALID_OUTPUT;
+  return "";
+}
 
 const SUPPORTED_TYPES = new Set(["commercial_invoice", "business_contract", "purchase_order"]);
 const ACTIVE_STATUSES = new Set(["uploaded", "queued", "processing"]);
@@ -222,7 +229,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       {aiFailureCodes.length > 0 && <div className="failure-box" role="alert">
         <strong>AI processing failure reason</strong>
         <ul>
-          {aiFailureCodes.map(code => <li key={code}><code>{code}</code>{failureCodeMessages[code] ? ` — ${failureCodeMessages[code]}` : ""}</li>)}
+          {aiFailureCodes.map(code => <li key={code}><code>{code}</code>{describeFailureCode(code) ? ` — ${describeFailureCode(code)}` : ""}</li>)}
         </ul>
       </div>}
       {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}

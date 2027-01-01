@@ -78,6 +78,43 @@ test("calls the configured OpenAI-compatible endpoint and validates its JSON res
   assert.equal(result.fields[0].reviewRequired, true);
 });
 
+test("normalizes fields returned as an object map", () => {
+  const result = validateProviderOutputForInput({
+    documentType: "commercial_invoice",
+    fields: {
+      invoice_number: {
+        value: "INV-123",
+        sourcePage: 1,
+        evidence: "Invoice Number: INV-123",
+        confidence: 0.9,
+      },
+    },
+  }, input);
+  assert.equal(result.fields.find(field => field.key === "invoice_number").value, "INV-123");
+  assert.equal(result.fields.find(field => field.key === "invoice_number").reviewRequired, true);
+});
+
+test("normalizes a root array and permissive aliases", () => {
+  const result = validateProviderOutputForInput([{
+    key: "invoice_number",
+    value: "INV-123",
+    sourcePage: "1",
+    evidence: "Invoice Number: INV-123",
+    confidence: "0.8",
+    reviewRequired: false,
+    extra: "ignored",
+  }], input);
+  assert.equal(result.documentType, "commercial_invoice");
+  assert.equal(result.fields.find(field => field.key === "invoice_number").value, "INV-123");
+});
+
+test("reports a clear code for invalid provider output shapes", () => {
+  assert.throws(() => validateProviderOutputForInput({
+    documentType: "commercial_invoice",
+    fields: "not-an-array",
+  }, input), /PROVIDER_INVALID_OUTPUT/);
+});
+
 test("requires HTTPS for remote provider endpoints", async () => {
   const { OpenAICompatibleExtractionProvider } = await import("../lib/extraction/provider.ts");
   assert.throws(
