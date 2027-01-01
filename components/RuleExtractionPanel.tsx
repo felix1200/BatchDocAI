@@ -77,8 +77,13 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
     setBusy(null);
   }
 
-  return <section className="panel">
-    <h2>Free rule-based field suggestions</h2>
+  return <details className="panel optional-panel">
+    <summary>
+      <span className="step-kicker">Optional alternative</span>
+      <strong>Free rule-based field suggestions (no AI)</strong>
+      <span className="muted"> — finds clearly labeled values in selectable text without using AI or free AI pages. Use this instead of Step 3 AI extraction if you prefer.</span>
+    </summary>
+    <div className="optional-body">
     <p className="muted">Finds clearly labeled invoice, purchase-order, and contract values in selectable PDF text. No AI or OCR is used. Every suggestion is marked for manual review; ambiguous values are left blank.</p>
     <div className="cards" style={{ marginBottom: 16 }}>
       <div><span className="muted">Ready for suggestions</span><h3>{readyFiles.length}</h3></div>
@@ -86,7 +91,7 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
       <div><span className="muted">Total files</span><h3>{files.length}</h3></div>
     </div>
     <div className="actions" style={{ marginBottom: 14 }}>
-      <button className="button" type="button" disabled={!!busy || readyFiles.length === 0} onClick={extractBatch}>
+      <button className="secondary" type="button" disabled={!!busy || readyFiles.length === 0} onClick={extractBatch}>
         {busy === "batch" ? "Processing batch…" : "Suggest fields for all ready files"}
       </button>
       <span className="muted">Processes files one at a time; corrected fields are preserved.</span>
@@ -99,7 +104,7 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
           <strong>{file.original_filename}</strong>
           <small className="muted"> · {(file.document_type || "unknown").replaceAll("_", " ")} · {reason}</small>
         </div>
-        <button className="button" type="button" disabled={!!busy || !state.ready} onClick={() => extract(file)}>
+        <button className="secondary" type="button" disabled={!!busy || !state.ready} onClick={() => extract(file)}>
           {busy === file.id ? "Extracting…" : "Suggest fields"}
         </button>
       </div>;
@@ -108,5 +113,6 @@ export default function RuleExtractionPanel({ jobId, files }: { jobId: string; f
     {message && <p className="notice" role="status">{message}</p>}
     {error && <p className="notice" role="alert">{error}</p>}
     {failures.length > 0 && <ul>{failures.map((failure, index) => <li key={index}>{failure}</li>)}</ul>}
-  </section>;
+    </div>
+  </details>;
 }

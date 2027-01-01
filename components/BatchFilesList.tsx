@@ -22,6 +22,7 @@ function getExtractionState(file:BatchFile) {
   return {key:"pending",label:"Pending",completed,failed,pending};
 }
 const typeLabels:Record<string,string>={commercial_invoice:"Invoice",business_contract:"Contract",purchase_order:"Purchase Order",unknown:"Unknown"};
+const fileStatusLabels:Record<string,string>={uploaded:"Ready",queued:"Queued",processing:"Processing",completed:"Processed",partially_completed:"Partially processed",failed:"Failed"};
 
 export default function BatchFilesList({jobId,files}:Props) {
   const [typeFilter,setTypeFilter]=useState("all");
@@ -78,7 +79,7 @@ export default function BatchFilesList({jobId,files}:Props) {
             <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:240,overflow:"auto"}}>{page.extracted_text!.slice(0,4000)}</pre>
           </details>)}
         </div>
-        <strong>{file.status}</strong>
+        <strong>{fileStatusLabels[file.status]||file.status}</strong>
       </div>;
     }) : <p className="muted">No files match these filters. Try another document type or extraction status.</p>}
   </div>;

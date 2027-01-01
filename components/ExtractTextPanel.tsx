@@ -16,7 +16,7 @@ type FileInput = {
   page_count: number;
   document_pages: PageInput[];
 };
-type Props = { jobId: string; jobStatus: string; files: FileInput[]; ocrEnabled: boolean; aiEnabled: boolean; storageReady: boolean };
+type Props = { jobId: string; jobStatus: string; files: FileInput[]; ocrEnabled: boolean; storageReady: boolean };
 
 function chunks<T>(items: T[], size: number) {
   const result: T[][] = [];
@@ -24,7 +24,7 @@ function chunks<T>(items: T[], size: number) {
   return result;
 }
 
-export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, aiEnabled, storageReady }: Props) {
+export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, storageReady }: Props) {
   const autoStarted = useRef(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -139,7 +139,7 @@ export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, 
       } else if (calls >= 12) {
         setProgress("OCR paused safely after 12 requests. Select Run OCR again to continue.");
       } else {
-        setProgress("OCR complete · " + processed + " page(s) recognized. You can now run AI field extraction.");
+        setProgress("OCR complete · " + processed + " page(s) recognized. Next: use Step 3 below to extract fields.");
       }
       router.refresh();
     } catch (err) {
@@ -161,7 +161,7 @@ export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, 
         const pending = (file.document_pages || []).filter(page => page.status !== "completed")
           .map(page => page.page_number).sort((a,b) => a-b);
         for (const pageChunk of chunks(pending, 10)) {
-          setProgress("Automatic processing · extracting text from " + file.original_filename + " · pages " + pageChunk.join(", "));
+          setProgress("Automatic text preparation · extracting text from " + file.original_filename + " · pages " + pageChunk.join(", "));
           const response = await fetch("/api/documents/extract-text", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ jobId, fileId: file.id, pageNumbers: pageChunk }),
@@ -192,27 +192,11 @@ export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, 
           if (!done) throw new Error("OCR paused after 100 requests. Refresh and select Run OCR to continue.");
         }
       }
-      if (!aiEnabled) throw new Error("Text preparation is complete, but AI extraction is not configured. Please contact support.");
-      for (let call = 1; call <= 25; call++) {
-        setProgress("Automatic AI extraction · step " + call);
-        const response = await fetch("/api/documents/ai-process", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jobId }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "AI extraction failed.");
-        if (result.done) {
-          setProgress("Automatic processing complete · " + result.completedPages + " pages completed · " + result.failedPages + " failed.");
-          router.refresh();
-          return;
-        }
-        setProgress("AI extraction · " + result.completedPages + " completed · " + result.pendingPages + " remaining");
-      }
-      setProgress("Text and OCR preparation completed. AI processing is safely paused; refresh and select Continue AI extraction.");
+      setProgress("Automatic text preparation finished. Check the page counters above, then continue with Step 3 below to extract fields with AI or free rule suggestions.");
     } catch (err) {
-      const reason = err instanceof Error ? err.message : "Automatic processing failed.";
+      const reason = err instanceof Error ? err.message : "Automatic text preparation failed.";
       setError(reason + " You can retry the relevant stage below; completed pages will be skipped.");
-      setProgress("Automatic processing paused.");
+      setProgress("Automatic text preparation paused.");
     } finally {
       setBusy(false);
       router.refresh();
@@ -225,9 +209,10 @@ export default function ExtractTextPanel({ jobId, jobStatus, files, ocrEnabled, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, jobStatus, storageReady]);
 
-  return <section className="panel">
-    <h2>PDF text extraction & OCR</h2>
-    <p className="muted">First extract selectable PDF text for free. Scanned or image-only pages can then be recognized with the configured OCR service. OCR is run in small resumable chunks, and pages already containing text are skipped.</p>
+  return <section className="panel workflow-panel">
+    <div className="step-kicker">Step 2</div>
+    <h2>Prepare text: PDF text extraction & OCR</h2>
+    <p className="muted">After upload, selectable PDF text is extracted automatically for free, and scanned pages are recognized with OCR when configured. This happens on this page in small resumable chunks; pages that already contain text are skipped. No credits are charged for this step.</p>
     <div className="cards" style={{ marginBottom: 16 }}>
       <div><span className="muted">Text-ready pages</span><h3>{counts.completed}</h3></div>
       <div><span className="muted">Pending / failed</span><h3>{counts.pending + counts.failed}</h3></div>
