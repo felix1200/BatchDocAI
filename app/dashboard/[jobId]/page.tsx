@@ -33,6 +33,36 @@ type DashboardPage = {
   ai_error_code?: string | null;
 };
 
+const AI_PLATFORMS: Array<[RegExp, string]> = [
+  [/dashscope\.aliyuncs\.com|maas\.aliyuncs\.com/i, "Alibaba Cloud Model Studio / Bailian (阿里云百炼)"],
+  [/api\.openai\.com/i, "OpenAI"],
+  [/openrouter\.ai/i, "OpenRouter"],
+  [/api\.deepseek\.com/i, "DeepSeek"],
+  [/api\.siliconflow\.(cn|com)/i, "SiliconFlow (硅基流动)"],
+  [/volces\.com|volcengine\.com/i, "Volcengine Ark / Doubao (火山方舟/豆包)"],
+  [/api\.moonshot\.cn/i, "Moonshot / Kimi"],
+  [/open\.bigmodel\.cn/i, "Zhipu BigModel (智谱)"],
+  [/api\.minimax/i, "MiniMax"],
+  [/api\.groq\.com/i, "Groq"],
+  [/api\.together\.xyz/i, "Together AI"],
+  [/api\.fireworks\.ai/i, "Fireworks AI"],
+  [/generativelanguage\.googleapis\.com/i, "Google Gemini"],
+  [/api\.anthropic\.com/i, "Anthropic"],
+  [/302\.ai/i, "302.AI"],
+  [/aihubmix\.com/i, "AiHubMix"],
+];
+
+function describeAiPlatform(baseUrl: string) {
+  if (!baseUrl) return { platform: "Not configured", host: "" };
+  try {
+    const host = new URL(baseUrl).hostname;
+    const match = AI_PLATFORMS.find(([pattern]) => pattern.test(host));
+    return { platform: match ? match[1] : "Custom OpenAI-compatible provider", host };
+  } catch {
+    return { platform: "Invalid DOCUMENT_AI_BASE_URL", host: "" };
+  }
+}
+
 const failureCodeMessages: Record<string, string> = {
   EXTRACTION_PROVIDER_HTTP_401: "The AI provider rejected the API key (HTTP 401). Check DOCUMENT_AI_API_KEY.",
   EXTRACTION_PROVIDER_HTTP_402: "The AI provider rejected the request for billing or quota reasons (HTTP 402 Payment Required). Top up the AI provider account or use a key/model with available balance, then retry.",
@@ -139,6 +169,8 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       .map(page => page.ai_error_code)
       .filter((code): code is string => Boolean(code))
   ));
+  const aiProvider = describeAiPlatform(process.env.DOCUMENT_AI_BASE_URL || "");
+  const aiModel = process.env.DOCUMENT_AI_MODEL || "";
 
   const filesForDetails = typedFiles.map(file => ({
     id: file.id,
@@ -194,6 +226,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         </ul>
       </div>}
       {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}
+      <p className="muted">AI extraction provider: <strong>{aiProvider.platform}</strong>{aiProvider.host ? ` (${aiProvider.host})` : ""}{aiModel ? ` · model: ${aiModel}` : ""}</p>
       {aiFailureCodes.length === 0 && !job.error_code && <p className="muted">No page-level error code was recorded. Check the batch files below or the server logs.</p>}
     </section>}
 
