@@ -56,22 +56,53 @@ export async function POST(request: Request) {
 
   let freePagesReserved = job.free_pages_reserved || 0;
   if (job.status === "uploaded") {
+    // Self-heal accounts created before the profile/credit trigger existed.
+    const { data: creditAccount, error: creditAccountError } = await admin.from("credit_accounts")
+      .select("user_id").eq("user_id", user.id).maybeSingle();
+    if (creditAccountError) {
+      console.error("[documents/ai-process] credit account lookup failed", { jobId: job.id, userId: user.id, error: creditAccountError });
+      return NextResponse.json({ error: "Could not verify your credit account. Please refresh the page and try again." }, { status: 500 });
+    }
+    if (!creditAccount) {
+      const { error: createAccountError } = await admin.from("credit_accounts").insert({ user_id: user.id, balance: 0 });
+      if (createAccountError) {
+        console.error("[documents/ai-process] credit account provisioning failed", { jobId: job.id, userId: user.id, error: createAccountError });
+        return NextResponse.json({ error: "Your account has no credit record yet and it could not be created automatically. Please contact support." }, { status: 500 });
+      }
+    }
+
     const { error: reserveError } = await admin.rpc("reserve_document_job_credits", {
       p_job_id: job.id,
       p_user_id: user.id,
     });
     if (reserveError) {
       const message = reserveError.message || "";
+      console.error("[documents/ai-process] reserve_document_job_credits failed", {
+        jobId: job.id,
+        userId: user.id,
+        code: reserveError.code,
+        message,
+        details: reserveError.details,
+        hint: reserveError.hint,
+      });
       const status = message.includes("insufficient_credits") ? 402
-        : message.includes("text_extraction_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") ? 409 : 400;
-      return NextResponse.json({
-        error: status === 402 ? (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true" ? "This batch needs more AI pages than your remaining free allowance. Additional paid processing is not available during the free beta; upload a smaller batch within your remaining free pages." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
-          : message.includes("deletion_in_progress") ? "This batch is being deleted. Refresh the page and try again later."
-          : message.includes("finalization_in_progress") ? "This batch is still being finalized. Refresh the page and try again shortly."
-          : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
-          : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
-          : "This batch cannot be started for AI extraction.",
-      }, { status });
+        : message.includes("job_not_found") ? 404
+        : message.includes("server_only") ? 503
+        : message.includes("text_extraction_incomplete") || message.includes("upload_batch_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") || message.includes("job_not_reservable") || message.includes("credit_account_not_found") ? 409
+        : 400;
+      const error = status === 402
+        ? (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true" ? "This batch needs more AI pages than your remaining free allowance. Additional paid processing is not available during the free beta; upload a smaller batch within your remaining free pages." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
+        : message.includes("deletion_in_progress") ? "This batch is being deleted. Refresh the page and try again later."
+        : message.includes("finalization_in_progress") ? "This batch is still being finalized. Refresh the page and try again shortly."
+        : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
+        : message.includes("job_not_found") ? "Batch not found. Refresh the page and try again."
+        : message.includes("server_only") ? "AI processing is not configured with the correct server credentials. Please check the server environment."
+        : message.includes("job_not_reservable") ? "This batch is no longer waiting to start AI extraction. Refresh the page to see its latest status."
+        : message.includes("credit_account_not_found") ? "Your account credit record is missing. Refresh the page and try again; contact support if it persists."
+        : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
+        : /^[a-z0-9_]{2,80}$/i.test(message) ? `This batch cannot be started for AI extraction (${message}).`
+        : "This batch cannot be started for AI extraction. Please refresh the page and try again.";
+      return NextResponse.json({ error }, { status });
     }
     const { data: reservedJob } = await admin.from("document_jobs")
       .select("free_pages_reserved").eq("id", job.id).maybeSingle();

@@ -198,7 +198,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       document_pages: file.document_pages || [],
     }))} />
 
-    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} paidLaunchEnabled={process.env.BATCHDOC_PAID_LAUNCH_ENABLED === "true"} typesReady={typesReady} />
+    <AiExtractionPanel jobId={jobId} totalPages={job.total_pages} enabled={aiEnabled} jobStatus={job.status} freePagesRemaining={freePagesRemaining} freePagesReserved={job.free_pages_reserved || 0} paidLaunchEnabled={process.env.BATCHDOC_PAID_LAUNCH_ENABLED === "true"} typesReady={typesReady} textReady={textReady} />
     <RuleExtractionPanel jobId={jobId} files={typedFiles.map(file => ({
       id: file.id,
       original_filename: file.original_filename,

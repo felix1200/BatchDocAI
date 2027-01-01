@@ -13,9 +13,10 @@ type Props = {
   freePagesReserved: number;
   paidLaunchEnabled: boolean;
   typesReady: boolean;
+  textReady: boolean;
 };
 
-export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatus, freePagesRemaining, freePagesReserved, paidLaunchEnabled, typesReady }: Props) {
+export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatus, freePagesRemaining, freePagesReserved, paidLaunchEnabled, typesReady, textReady }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -78,13 +79,16 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
     {isUploaded && !typesReady && <p className="notice" role="status">
       Choose a document type for every file in Step 1 before starting AI extraction.
     </p>}
+    {isUploaded && typesReady && !textReady && <p className="notice" role="status">
+      Wait for Step 2: text extraction or OCR must finish on every page before AI extraction can start. If pages still need attention, use the buttons in Step 2 above.
+    </p>}
     {blockedByFreeBetaLimit && <p className="notice" role="status">
       {freePagesRemaining > 0
         ? `Paid processing is not available during the free beta. Upload a smaller batch of up to ${pageLabel(freePagesRemaining)} to use the rest of your free allowance.`
         : "Your account's first 10 free AI-processed pages have been used. Paid processing is not available during the free beta."}
     </p>}
     <div className="actions">
-      <button className="button" type="button" disabled={busy || blockedByFreeBetaLimit || !typesReady} onClick={start}>
+      <button className="button" type="button" disabled={busy || blockedByFreeBetaLimit || (isUploaded && (!typesReady || !textReady))} onClick={start}>
         {busy ? "Processing…" : jobStatus === "uploaded" ? "Start AI extraction" : "Continue AI extraction"}
       </button>
     </div>

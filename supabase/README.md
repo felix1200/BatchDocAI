@@ -11,6 +11,8 @@ The BatchDoc AI Supabase project is provisioned independently from all other pro
 
 The repository's `supabase/migrations/` directory contains the incremental changes applied after the 2026-12-15 snapshot (OCR/AI processing state, Waffo amount validation and refunds, reconciliation issues, scanned-PDF OCR, free AI page allowance, upload/deletion/finalization locks, username/password auth). Earlier 2026-12-14/15 migrations (`initial_document_platform`, `harden_user_write_policies`, `restrict_payment_event_access`, atomic credit reservation/settlement, upload validation, service-role restrictions) were reconstructed into `schema.sql`; their original individual SQL files are not in the repository.
 
+`20270101000000_restore_reservation_guards_for_ten_free_pages.sql` must be applied after `20261222010000_increase_free_ai_pages_to_ten.sql`: the 10-page migration replaced `reserve_document_job_credits` with a version that dropped the deletion/finalization/OCR-lease guards, and this follow-up restores them while keeping the 10-page allowance and auto-provisioning a missing `credit_accounts` row.
+
 The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, processing events, and payment reconciliation issues. RLS is enabled on all application tables.
 
 ## Reconstructed bootstrap snapshot
