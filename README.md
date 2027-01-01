@@ -22,6 +22,10 @@ Waffo Pancake authenticated checkout is integrated behind that opt-in flag. The 
 
 One page of daily free allowance or one paid credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page reservations are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
 
+## Review, line items, and duplicate protection
+
+Commercial invoices also extract editable line items (`description`, `quantity`, `unitPrice`, `taxRate`, `amount`) with page-level evidence. The default XLSX export includes a second `Line Items` sheet, and JSON exports include a `lineItems` array. The review workspace tracks `reviewed` separately from `corrected`, supports batch confirm for high-confidence fields, keyboard shortcuts, advisory invoice arithmetic checks (line totals vs subtotal, subtotal + tax vs total), and duplicate-invoice warnings across the current batch and earlier batches. Uploads are fingerprinted with SHA-256 so repeated PDFs prompt for confirmation before creating another batch.
+
 ## Privacy and retention
 
 Uploaded PDFs and derived page text, extraction results, and review data are stored privately and automatically deleted after 30 days (or sooner when you delete a batch). A daily Vercel Cron job calls `/api/cron/cleanup`, authenticated with `CRON_SECRET`, to purge expired batches and their storage objects. Sign-in emails can be delivered through Resend as the Supabase Auth custom SMTP provider (see `docs/PRODUCTION_SETUP.md`).

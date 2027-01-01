@@ -224,6 +224,27 @@ export async function POST(request: Request) {
           if (write.error) throw new Error("EXTRACTION_SAVE_FAILED");
         }
 
+        const { error: deleteLineItemsError } = await admin.from("document_line_items").delete().eq("file_id", nextFile.id);
+        if (deleteLineItemsError) throw new Error("LINE_ITEMS_SAVE_FAILED");
+        if (result.lineItems.length) {
+          const lineRows = result.lineItems.map((item, index) => ({
+            file_id: nextFile.id,
+            line_index: index + 1,
+            description: item.description,
+            quantity: item.quantity === null ? null : String(item.quantity),
+            unit_price: item.unitPrice === null ? null : String(item.unitPrice),
+            tax_rate: item.taxRate === null ? null : String(item.taxRate),
+            amount: item.amount === null ? null : String(item.amount),
+            source_page: item.sourcePage,
+            evidence: item.evidence,
+            confidence: item.confidence,
+            review_required: true,
+            user_corrected: false,
+          }));
+          const { error: lineItemsError } = await admin.from("document_line_items").insert(lineRows);
+          if (lineItemsError) throw new Error("LINE_ITEMS_SAVE_FAILED");
+        }
+
         const completedAt = new Date().toISOString();
         const { error: completePagesError } = await admin.from("document_pages").update({
           ai_status: "completed",

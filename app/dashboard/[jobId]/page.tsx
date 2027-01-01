@@ -10,6 +10,7 @@ import BatchFilesList from "@/components/BatchFilesList";
 import DeleteBatchButton from "@/components/DeleteBatchButton";
 import RetryBatchButton from "@/components/RetryBatchButton";
 import { FREE_AI_PAGES_PER_DAY, getFreePagesRemaining, getStartOfUtcDayIso } from "@/lib/free-page-quota";
+import { parseAmount } from "@/lib/validation/arithmetic";
 
 type DashboardField = {
   id: string;
@@ -21,6 +22,21 @@ type DashboardField = {
   review_required: boolean;
   user_corrected: boolean;
   corrected_value: unknown;
+  reviewed?: boolean | null;
+};
+
+type DashboardLineItem = {
+  id: string;
+  line_index: number;
+  description: string | null;
+  quantity: string | null;
+  unit_price: string | null;
+  tax_rate: string | null;
+  amount: string | null;
+  source_page: number | null;
+  evidence: string | null;
+  confidence: number | null;
+  user_corrected: boolean;
 };
 
 type DashboardPage = {
@@ -73,6 +89,10 @@ const failureCodeMessages: Record<string, string> = {
   EXTRACTION_PROVIDER_EMPTY_RESPONSE: "The AI provider returned an empty response.",
   EXTRACTION_PROVIDER_INVALID_JSON: "The AI provider returned text that was not valid JSON.",
   PROVIDER_EVIDENCE_NOT_IN_SOURCE: "The AI returned an evidence excerpt that could not be matched to the source page text.",
+  PROVIDER_LINE_ITEM_EVIDENCE_REQUIRED: "The AI returned a line item without the required evidence excerpt.",
+  PROVIDER_LINE_ITEM_EVIDENCE_NOT_IN_SOURCE: "The AI returned a line item evidence excerpt that could not be matched to the source page text.",
+  PROVIDER_RETURNED_UNSUPPORTED_LINE_ITEMS: "Line items are only allowed for commercial invoices.",
+  LINE_ITEMS_SAVE_FAILED: "Could not save extracted line items. Apply the latest Supabase migration (20270104000000_line_items_review_and_duplicates.sql) and retry.",
   PROVIDER_EVIDENCE_REQUIRED: "The AI returned a value without the required evidence excerpt.",
   PROVIDER_EVIDENCE_PAGE_NOT_FOUND: "The AI referenced a source page that does not exist.",
   PROVIDER_RETURNED_UNSUPPORTED_FIELD: "The AI returned a field that is not allowed for this document type.",
@@ -109,8 +129,23 @@ type DashboardFile = {
   created_at: string;
   storage_path: string;
   document_extractions: DashboardField[] | null;
+  document_line_items?: DashboardLineItem[] | null;
   document_pages: DashboardPage[] | null;
 };
+
+function normalizeDuplicateValue(value: unknown) {
+  return String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function invoiceDuplicateSignature(fields: Array<{ key: string; value: unknown }>) {
+  const map = new Map(fields.map(field => [field.key, field.value]));
+  const number = normalizeDuplicateValue(map.get("invoice_number"));
+  const rawTotal = map.get("total");
+  const parsedTotal = parseAmount(rawTotal);
+  const total = parsedTotal !== null ? parsedTotal.toFixed(2) : normalizeDuplicateValue(rawTotal);
+  if (!number) return null;
+  return `${number}|${total}`;
+}
 
 export default async function JobPage({ params }: { params: Promise<{ jobId: string }> }) {
   const { jobId } = await params;
@@ -123,11 +158,20 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     .eq("id", jobId).eq("user_id", user.id).maybeSingle();
   if (!job) notFound();
 
-  const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at,storage_path,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code,ai_status,ai_attempts,ai_error_code)")
+  const filesBaseSelect = "id,original_filename,file_size,page_count,document_type,status,created_at,storage_path,document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code,ai_status,ai_attempts,ai_error_code)";
+  const filesQuery = await supabase.from("document_files")
+    .select(`${filesBaseSelect},document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value,reviewed),document_line_items(id,line_index,description,quantity,unit_price,tax_rate,amount,source_page,evidence,confidence,review_required,user_corrected)`)
     .eq("job_id", jobId).eq("user_id", user.id).order("created_at", { ascending: true });
+  let filesData: unknown = filesQuery.data;
+  if (filesQuery.error) {
+    // Keep the workspace usable during rollout before the line-items migration is applied.
+    const fallback = await supabase.from("document_files")
+      .select(`${filesBaseSelect},document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value)`)
+      .eq("job_id", jobId).eq("user_id", user.id).order("created_at", { ascending: true });
+    filesData = fallback.data;
+  }
 
-  const typedFiles = (files || []) as unknown as DashboardFile[];
+  const typedFiles = (filesData || []) as DashboardFile[];
   const reviewFields = typedFiles.flatMap(file => (file.document_extractions || []).map(field => {
     const raw = field.user_corrected && field.corrected_value !== null
       ? field.corrected_value
@@ -144,8 +188,72 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       confidence: field.confidence === null ? null : Number(field.confidence),
       reviewRequired: field.review_required,
       corrected: field.user_corrected,
+      reviewed: Boolean(field.reviewed),
     };
   }));
+
+  const reviewLineItems = typedFiles.flatMap(file =>
+    (file.document_line_items || [])
+      .slice()
+      .sort((a, b) => a.line_index - b.line_index)
+      .map(item => ({
+        id: item.id,
+        fileId: file.id,
+        filename: file.original_filename,
+        lineIndex: item.line_index,
+        description: item.description || "",
+        quantity: item.quantity || "",
+        unitPrice: item.unit_price || "",
+        taxRate: item.tax_rate || "",
+        amount: item.amount || "",
+        sourcePage: item.source_page,
+        evidence: item.evidence,
+        confidence: item.confidence === null ? null : Number(item.confidence),
+        userCorrected: item.user_corrected,
+      }))
+  );
+
+  const duplicateWarnings: Record<string, string> = {};
+  const batchInvoiceSignatures = new Map<string, string>();
+  const fieldFileSignature = (file: DashboardFile) => invoiceDuplicateSignature((file.document_extractions || []).map(field => ({
+    key: field.field_key,
+    value: field.user_corrected && field.corrected_value !== null ? field.corrected_value : field.field_value,
+  })));
+  for (const file of typedFiles) {
+    if ((file.document_type || "") !== "commercial_invoice") continue;
+    const signature = fieldFileSignature(file);
+    if (!signature) continue;
+    const earlier = batchInvoiceSignatures.get(signature);
+    if (earlier) {
+      duplicateWarnings[file.id] = `Possible duplicate invoice in this batch: matches ${earlier} (same invoice number and total).`;
+    } else {
+      batchInvoiceSignatures.set(signature, file.original_filename);
+    }
+  }
+  if (batchInvoiceSignatures.size) {
+    const { data: otherFiles } = await supabase.from("document_files")
+      .select("id,job_id,original_filename,document_extractions(field_key,field_value,user_corrected,corrected_value)")
+      .eq("user_id", user.id).neq("job_id", jobId).limit(500);
+    const previous = new Map<string, string>();
+    for (const file of (otherFiles || []) as Array<{ original_filename: string; document_extractions?: Array<{ field_key: string; field_value: unknown; user_corrected: boolean; corrected_value: unknown }> | null }>) {
+      if (!file.document_extractions?.some(field => field.field_key === "invoice_number")) continue;
+      const signature = invoiceDuplicateSignature(file.document_extractions.map(field => ({
+        key: field.field_key,
+        value: field.user_corrected && field.corrected_value !== null ? field.corrected_value : field.field_value,
+      })));
+      if (signature && !previous.has(signature)) previous.set(signature, file.original_filename);
+    }
+    for (const file of typedFiles) {
+      if ((file.document_type || "") !== "commercial_invoice") continue;
+      const signature = fieldFileSignature(file);
+      if (!signature) continue;
+      const match = previous.get(signature);
+      if (match) {
+        const message = `Possible duplicate invoice from an earlier batch: matches ${match} (same invoice number and total).`;
+        duplicateWarnings[file.id] = duplicateWarnings[file.id] ? `${duplicateWarnings[file.id]} ${message}` : message;
+      }
+    }
+  }
 
   const { data: freeLedger } = await supabase.from("credit_ledger")
     .select("amount,event_type").eq("user_id", user.id)
@@ -169,7 +277,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const unknownTypeCount = typedFiles.filter(file => !SUPPORTED_TYPES.has(file.document_type || "")).length;
   const typesReady = typedFiles.length > 0 && unknownTypeCount === 0;
   const hasFields = reviewFields.length > 0;
-  const fieldsNeedingReview = reviewFields.filter(field => field.reviewRequired && !field.corrected).length;
+  const fieldsNeedingReview = reviewFields.filter(field => !field.reviewed).length;
   const correctedFields = reviewFields.filter(field => field.corrected).length;
   const active = ACTIVE_STATUSES.has(job.status);
   const jobStatusLabel = jobStatusLabels[job.status] || job.status;
@@ -289,7 +397,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           </div>
         </div>
       </details>
-      <ReviewFields jobId={jobId} fields={reviewFields} documents={reviewDocuments} ocrEnabled={ocrEnabled} />
+      <ReviewFields jobId={jobId} fields={reviewFields} lineItems={reviewLineItems} duplicateWarnings={duplicateWarnings} documents={reviewDocuments} ocrEnabled={ocrEnabled} />
     </section>}
 
     {!hasFields && (!active || !aiEnabled || aiBlockedByFreeBeta) && <RuleExtractionPanel jobId={jobId} files={filesForDetails} />}

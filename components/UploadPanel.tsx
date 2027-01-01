@@ -6,9 +6,16 @@ import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/client";
 import { DOCUMENT_TYPES, detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH, MAX_PAGES_PER_BATCH, MAX_PAGES_PER_FILE, type DocumentType } from "@/lib/document-types";
 
+type DuplicateFile = { hash: string; existingFilename: string; jobId: string };
+
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function sha256Hex(buffer: ArrayBuffer) {
+  const digest = await crypto.subtle.digest("SHA-256", buffer);
+  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export default function UploadPanel() {
@@ -21,11 +28,13 @@ export default function UploadPanel() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
+  const [duplicateCheck, setDuplicateCheck] = useState<DuplicateFile[] | null>(null);
 
   function addFiles(incoming: File[]) {
     if (!incoming.length) return;
     setError("");
     setMessage("");
+    setDuplicateCheck(null);
     const next = [...files, ...incoming];
     if (next.length > MAX_FILES_PER_BATCH) {
       setError(`A batch can contain at most ${MAX_FILES_PER_BATCH} PDF files. Remove ${next.length - MAX_FILES_PER_BATCH} file(s) to continue.`);
@@ -39,58 +48,78 @@ export default function UploadPanel() {
     setFiles(current => current.filter((_, i) => i !== index));
     setDocumentTypes(current => current.filter((_, i) => i !== index));
     setError("");
+    setDuplicateCheck(null);
   }
 
-  async function upload() {
+  async function upload(options: { allowDuplicates?: boolean; skipHashes?: string[] } = {}) {
     if (!files.length || busy) return;
     setBusy(true);
     setProgress(2);
     setMessage("Checking PDF files…");
     setError("");
+    setDuplicateCheck(null);
     let jobId: string | undefined;
     try {
-      const selected = files;
-      if (selected.length > MAX_FILES_PER_BATCH) throw new Error(`A batch can contain at most ${MAX_FILES_PER_BATCH} files.`);
-      const metadata = [];
-      let totalPages = 0;
-      for (let index = 0; index < selected.length; index++) {
-        const file = selected[index];
-        setProgress(2 + Math.round(((index + 1) / selected.length) * 10));
+      const skipped = new Set((options.skipHashes || []).map(hash => hash.toLowerCase()));
+      const selectedMeta: Array<{ file: File; name: string; size: number; pageCount: number; hash: string; documentType: DocumentType }> = [];
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        setProgress(2 + Math.round(((index + 1) / files.length) * 10));
+        setMessage(`Checking ${file.name}…`);
         if (file.size <= 0 || file.size > MAX_FILE_BYTES) throw new Error(`${file.name}: file must be between 1 byte and 30 MB.`);
         if (!file.name.toLowerCase().endsWith(".pdf")) throw new Error(`${file.name}: only PDF files are supported.`);
-        if ((await file.slice(0, 5).text()) !== "%PDF-") throw new Error(`${file.name}: invalid PDF file.`);
+        const bytes = await file.arrayBuffer();
+        const hash = await sha256Hex(bytes.slice(0));
+        if (skipped.has(hash)) continue;
+        if (new TextDecoder().decode(new Uint8Array(bytes).slice(0, 5)) !== "%PDF-") throw new Error(`${file.name}: invalid PDF file.`);
         let pageCount = 0;
         try {
-          const pdf = await PDFDocument.load(await file.arrayBuffer());
+          const pdf = await PDFDocument.load(bytes);
           pageCount = pdf.getPageCount();
         } catch {
           throw new Error(`${file.name}: password-protected or damaged PDFs are not supported.`);
         }
         if (pageCount < 1 || pageCount > MAX_PAGES_PER_FILE) throw new Error(`${file.name}: PDF must contain 1–100 pages. This file has ${pageCount}.`);
-        totalPages += pageCount;
-        if (totalPages > MAX_PAGES_PER_BATCH) throw new Error("A batch can contain at most 500 pages.");
-        metadata.push({
+        selectedMeta.push({
+          file,
           name: file.name,
           size: file.size,
           pageCount,
+          hash,
           documentType: documentTypes[index] || detectDocumentType(file.name),
         });
       }
+      if (!selectedMeta.length) throw new Error("All selected files are duplicates of previous uploads. Choose different files or upload them anyway.");
+      const totalPages = selectedMeta.reduce((sum, item) => sum + item.pageCount, 0);
+      if (totalPages > MAX_PAGES_PER_BATCH) throw new Error("A batch can contain at most 500 pages.");
 
       setProgress(16);
       setMessage("Preparing secure uploads…");
-      const initResponse = await fetch("/api/documents/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ files: metadata }) });
+      const initResponse = await fetch("/api/documents/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          files: selectedMeta.map(item => ({ name: item.name, size: item.size, pageCount: item.pageCount, hash: item.hash })),
+          allowDuplicates: Boolean(options.allowDuplicates),
+        }),
+      });
       const init = await initResponse.json();
+      if (initResponse.status === 409 && init.code === "DUPLICATE_FILES") {
+        setDuplicateCheck(Array.isArray(init.duplicates) ? init.duplicates : []);
+        setMessage("");
+        setProgress(0);
+        return;
+      }
       if (!initResponse.ok) throw new Error(init.error || "Could not prepare uploads.");
       jobId = init.jobId;
 
       const supabase = createClient();
-      for (let i = 0; i < selected.length; i++) {
-        setMessage(`Uploading ${i + 1} of ${selected.length} · ${selected[i].name}`);
-        setProgress(20 + Math.round((i / selected.length) * 60));
+      for (let i = 0; i < selectedMeta.length; i++) {
+        setMessage(`Uploading ${i + 1} of ${selectedMeta.length} · ${selectedMeta[i].name}`);
+        setProgress(20 + Math.round((i / selectedMeta.length) * 60));
         const target = init.uploads[i];
-        const { error: uploadError } = await supabase.storage.from("private-documents").uploadToSignedUrl(target.path, target.token, selected[i], { contentType: "application/pdf" });
-        if (uploadError) throw new Error(`${selected[i].name}: ${uploadError.message}`);
+        const { error: uploadError } = await supabase.storage.from("private-documents").uploadToSignedUrl(target.path, target.token, selectedMeta[i].file, { contentType: "application/pdf" });
+        if (uploadError) throw new Error(`${selectedMeta[i].name}: ${uploadError.message}`);
       }
 
       setProgress(84);
@@ -100,12 +129,13 @@ export default function UploadPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobId,
-          files: init.uploads.map((u: { name: string; size: number; pageCount: number; path: string }, i: number) => ({
-            name: u.name,
-            size: u.size,
-            pageCount: u.pageCount,
-            path: u.path,
-            documentType: documentTypes[i] || detectDocumentType(u.name),
+          files: selectedMeta.map((item, i) => ({
+            name: item.name,
+            size: item.size,
+            pageCount: item.pageCount,
+            hash: item.hash,
+            path: init.uploads[i].path,
+            documentType: item.documentType,
           })),
         }),
       });
@@ -196,11 +226,26 @@ export default function UploadPanel() {
       </div>)}
     </div>}
 
+    {duplicateCheck && <div className="duplicate-warning" role="alert">
+      <strong>Possible duplicate PDFs</strong>
+      <p>These files were already uploaded before. Uploading them again may create duplicate batches and duplicate invoices.</p>
+      <ul>
+        {duplicateCheck.map(duplicate => <li key={`${duplicate.hash}-${duplicate.jobId}`}>
+          <code>{duplicate.existingFilename}</code> — already used in an earlier batch
+        </li>)}
+      </ul>
+      <div className="actions">
+        <button className="button" type="button" disabled={busy} onClick={() => void upload({ skipHashes: duplicateCheck.map(item => item.hash) })}>Skip duplicates &amp; upload the rest</button>
+        <button className="secondary button-outline" type="button" disabled={busy} onClick={() => void upload({ allowDuplicates: true })}>Upload anyway</button>
+        <button className="secondary button-outline" type="button" disabled={busy} onClick={() => setDuplicateCheck(null)}>Cancel</button>
+      </div>
+    </div>}
+
     <div className="actions upload-actions">
-      <button className="button" type="button" disabled={busy || !files.length} onClick={() => void upload()}>
+      <button className="button" type="button" disabled={busy || !files.length || Boolean(duplicateCheck)} onClick={() => void upload()}>
         {busy ? message || "Working…" : `Upload & process${files.length ? ` ${files.length} PDF${files.length === 1 ? "" : "s"}` : ""}`}
       </button>
-      {files.length > 0 && !busy && <button className="secondary button-outline" type="button" onClick={() => { setFiles([]); setDocumentTypes([]); setError(""); }}>Clear all</button>}
+      {files.length > 0 && !busy && <button className="secondary button-outline" type="button" onClick={() => { setFiles([]); setDocumentTypes([]); setError(""); setDuplicateCheck(null); }}>Clear all</button>}
       <span className="muted upload-note">No payment required · free AI pages reset daily</span>
     </div>
 

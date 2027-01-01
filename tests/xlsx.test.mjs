@@ -48,3 +48,13 @@ test("creates an XLSX with headers when there are no extracted rows", () => {
   assert.match(sheet, /Status/);
   assert.equal((sheet.match(/<row /g) || []).length, 1);
 });
+
+test("creates a second worksheet for invoice line items", () => {
+  const file = createXlsx(["File Name"], [["invoice.pdf"]], {
+    extraSheets: [{ name: "Line Items", headers: ["File Name", "Description", "Amount"], rows: [["invoice.pdf", "Widget A", "20.00"]] }],
+  });
+  const entries = unzipEntries(file);
+  assert.ok(entries.has("xl/worksheets/sheet2.xml"));
+  assert.match(entries.get("xl/worksheets/sheet2.xml"), /Widget A/);
+  assert.match(entries.get("xl/workbook.xml"), /Line Items/);
+});

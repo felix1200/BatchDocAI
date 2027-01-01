@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,7 +8,7 @@ import { DOCUMENT_TYPES, detectDocumentType, MAX_FILE_BYTES, MAX_FILES_PER_BATCH
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-type FinalFile = { name: string; size: number; pageCount: number; path: string; documentType?: DocumentType };
+type FinalFile = { name: string; size: number; pageCount: number; path: string; documentType?: DocumentType; hash?: string };
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -53,12 +54,14 @@ export async function POST(request: Request) {
 
   let pageSum = 0;
   const seenPaths = new Set<string>();
+  const verifiedHashes = new Map<string, string>();
   for (const file of body.files) {
     if (
       !file ||
       typeof file.name !== "string" ||
       typeof file.path !== "string" ||
       (file.documentType !== undefined && !DOCUMENT_TYPES.includes(file.documentType)) ||
+      (file.hash !== undefined && (typeof file.hash !== "string" || !/^[a-f0-9]{64}$/i.test(file.hash))) ||
       !Number.isInteger(file.size) ||
       !Number.isInteger(file.pageCount)
     ) {
@@ -148,6 +151,11 @@ export async function POST(request: Request) {
 
     try {
       const bytes = await pdfBlob.arrayBuffer();
+      const actualHash = createHash("sha256").update(Buffer.from(bytes)).digest("hex");
+      if (file.hash && actualHash !== file.hash.toLowerCase()) {
+        return NextResponse.json({ error: `${file.name}: file fingerprint does not match the uploaded PDF.` }, { status: 422 });
+      }
+      verifiedHashes.set(file.path, actualHash);
       const pdf = await PDFDocument.load(bytes, { ignoreEncryption: false });
       const actualPageCount = pdf.getPageCount();
       if (actualPageCount < 1 || actualPageCount > MAX_PAGES_PER_FILE) {
@@ -173,6 +181,7 @@ export async function POST(request: Request) {
     file_size: file.size,
     page_count: file.pageCount,
     document_type: file.documentType || detectDocumentType(file.name),
+    file_hash: verifiedHashes.get(file.path) || null,
     status: "uploaded",
   }));
 

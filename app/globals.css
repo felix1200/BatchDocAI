@@ -146,3 +146,27 @@
 .retry-action .notice{flex-basis:100%;margin:0}
 @media(max-width:980px){.review-workspace{grid-template-columns:1fr}.review-source{position:static}.pdf-frame{height:420px}}
 @media(max-width:640px){.review-workspace-panel{padding:18px}.upload-file-type{width:130px;flex-basis:130px}.export-bar{width:100%}.review-savebar{position:static}}
+
+/* Duplicate, validation, and line item review */
+.duplicate-warning{margin-top:14px;padding:14px 16px;border:1px solid #f0c27b;border-radius:12px;background:#fffaf0;font-size:13px;line-height:1.6}
+.duplicate-warning ul{margin:8px 0 12px;padding-left:20px}
+.validation-alert{margin-bottom:14px;padding:12px 14px;border:1px solid #f3d08c;border-radius:12px;background:#fffbf3;font-size:13px;line-height:1.6}
+.validation-alert.duplicate-alert{border-color:#f3c7c7;background:#fff7f7}
+.validation-alert ul{margin:6px 0;padding-left:20px}
+.validation-alert p{margin:4px 0 0}
+.line-items-panel{margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:#fbfcfe;overflow:hidden}
+.line-items-panel summary{padding:11px 14px;font-size:13px;font-weight:750;cursor:pointer;user-select:none}
+.line-items-scroll{overflow-x:auto;padding:0 12px 4px}
+.line-items-table{width:100%;border-collapse:collapse;font-size:12px;min-width:760px}
+.line-items-table th{padding:6px 4px;text-align:left;color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.line-items-table td{padding:4px;vertical-align:middle}
+.line-input{padding:6px 8px!important;font-size:12px!important;min-height:0!important;border-radius:7px!important;min-width:64px}
+.line-input-desc{min-width:180px}
+.line-input-sm{min-width:52px;max-width:72px}
+.line-item-meta{color:var(--muted);white-space:nowrap;padding:6px!important}
+.line-item-active td{background:#f3f7ff}
+.line-items-hint{margin:6px 14px 10px;font-size:11.5px}
+.link-button{border:0;background:none;padding:0;color:var(--blue);font:inherit;cursor:pointer;text-decoration:underline}
+.review-field-reviewed{background:#fbfefc}
+.review-input-row{display:flex;gap:8px;align-items:center}
+.review-input-row .small-button{flex:0 0 auto}
