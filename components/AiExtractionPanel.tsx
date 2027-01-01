@@ -30,6 +30,7 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
   );
   const isUploaded = jobStatus === "uploaded";
   const blockedByFreeBetaLimit = isUploaded && !paidLaunchEnabled && estimatedPaidPages > 0;
+  const pageLabel = (count: number) => `${count} ${count === 1 ? "page" : "pages"}`;
 
   async function start() {
     if (busy) return;
@@ -70,12 +71,12 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
     <h2>AI document extraction</h2>
     <p className="muted">Your first 10 successfully AI-processed pages per account are free. No payment is required right now. Failed pages do not count toward the free allowance. All AI suggestions require manual review. For scanned pages, run OCR first.</p>
     {isUploaded && !paidLaunchEnabled ? <p className="muted">
-      This batch has {totalPages} pages and your account has {freePagesRemaining} free AI pages remaining. Up to {freePagesForBatch} pages in this batch can be processed free; additional paid processing is not available during the free beta. The server confirms the exact allowance when processing starts.
+      Your account&apos;s first 10 successfully AI-processed pages are free. This batch has {pageLabel(totalPages)} and you have {pageLabel(freePagesRemaining)} of your free allowance remaining, so {estimatedPaidPages === 0 ? `all ${pageLabel(totalPages)} in this batch are covered by the free allowance.` : `only ${pageLabel(freePagesForBatch)} in this batch can be processed free.`} The server confirms the exact allowance when processing starts.
     </p> : <p className="muted">This batch: {isUploaded ? "up to " : ""}{freePagesForBatch} free pages and {estimatedPaidPages} paid pages ({estimatedPaidPages} credits) based on your current allowance. The server confirms the exact allowance when processing starts.</p>}
     {blockedByFreeBetaLimit && <p className="notice" role="status">
       {freePagesRemaining > 0
-        ? `Only ${freePagesRemaining} free AI page${freePagesRemaining === 1 ? "" : "s"} remain. Upload a smaller batch of up to ${freePagesRemaining} page${freePagesRemaining === 1 ? "" : "s"} to use the rest of your free allowance.`
-        : "Your account has used its 10 free AI-processed pages. Additional paid processing is not available during the free beta."}
+        ? `Paid processing is not available during the free beta. Upload a smaller batch of up to ${pageLabel(freePagesRemaining)} to use the rest of your free allowance.`
+        : "Your account's first 10 free AI-processed pages have been used. Paid processing is not available during the free beta."}
     </p>}
     <div className="actions">
       <button className="button" type="button" disabled={busy || blockedByFreeBetaLimit} onClick={start}>
