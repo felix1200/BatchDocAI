@@ -39,6 +39,80 @@ function displayValue(value: unknown): string {
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
+export const FIELD_LABELS: Record<string, string> = {
+  invoice_number: "Invoice Number",
+  invoice_date: "Invoice Date",
+  due_date: "Due Date",
+  purchase_order_number: "Purchase Order Number",
+  order_date: "Order Date",
+  delivery_date: "Delivery Date",
+  party_a: "Party A",
+  party_b: "Party B",
+  effective_date: "Effective Date",
+  end_date: "End Date",
+  payment_terms: "Payment Terms",
+  subtotal: "Subtotal",
+  tax: "Tax",
+  total: "Total",
+  currency: "Currency",
+};
+
+const FIELD_ORDER = [
+  "invoice_number",
+  "invoice_date",
+  "due_date",
+  "purchase_order_number",
+  "order_date",
+  "delivery_date",
+  "party_a",
+  "party_b",
+  "effective_date",
+  "end_date",
+  "payment_terms",
+  "subtotal",
+  "tax",
+  "total",
+  "currency",
+];
+
+export function fieldLabel(fieldKey: string) {
+  if (FIELD_LABELS[fieldKey]) return FIELD_LABELS[fieldKey];
+  return fieldKey
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, character => character.toUpperCase());
+}
+
+/**
+ * Creates the default label/value spreadsheet: one row per document and one
+ * column per extracted field label, so each label sits directly above its value.
+ */
+export function createLabelValueExport(files: SummaryFile[]) {
+  const presentKeys = new Set<string>();
+  for (const file of files) {
+    for (const field of file.document_extractions ?? []) presentKeys.add(field.field_key);
+  }
+  const orderedKeys = [
+    ...FIELD_ORDER.filter(key => presentKeys.has(key)),
+    ...[...presentKeys].filter(key => !FIELD_ORDER.includes(key)).sort(),
+  ];
+  const headers = ["File Name", "Document Type", ...orderedKeys.map(fieldLabel)];
+  const rows = files.map(file => {
+    const values = new Map<string, string>();
+    for (const field of file.document_extractions ?? []) {
+      const value = field.user_corrected && field.corrected_value !== null && field.corrected_value !== undefined
+        ? field.corrected_value
+        : field.field_value;
+      values.set(field.field_key, displayValue(value));
+    }
+    return [
+      file.original_filename,
+      file.document_type ?? "unknown",
+      ...orderedKeys.map(key => values.get(key) ?? ""),
+    ];
+  });
+  return { headers, rows, fieldKeys: orderedKeys };
+}
+
 export function createSummaryRows(files: SummaryFile[]) {
   return files.map(file => {
     const fields = file.document_extractions ?? [];

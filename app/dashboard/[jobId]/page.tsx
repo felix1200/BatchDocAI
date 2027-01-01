@@ -246,13 +246,25 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <div><span className="muted">Needs review</span><h3>{fieldsNeedingReview}</h3></div>
         <div><span className="muted">Corrected</span><h3>{correctedFields}</h3></div>
       </div>
+      <p className="muted">The main export puts each field label in its own column with the matching value directly below it, one row per document.</p>
       <div className="actions export-actions">
-        <a className="secondary" href={`/api/documents/${jobId}/export?format=xlsx`}>Detailed Excel</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Detailed CSV</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Detailed JSON</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=xlsx`}>Summary Excel</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=csv`}>Summary CSV</a>
+        <a className="primary" href={`/api/documents/${jobId}/export?format=xlsx`}>Download Excel</a>
+        <a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Download CSV</a>
+        <a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Download JSON</a>
       </div>
+      <details className="optional-panel" style={{ marginBottom: 16 }}>
+        <summary><strong>Advanced export formats</strong></summary>
+        <div className="optional-body">
+          <p className="muted">Detailed exports list one row per extracted field with source page, evidence, and confidence. Summary exports include one row per document with review counts.</p>
+          <div className="actions export-actions">
+            <a className="secondary" href={`/api/documents/${jobId}/export?view=details&format=xlsx`}>Detailed Excel</a>
+            <a className="secondary" href={`/api/documents/${jobId}/export?view=details&format=csv`}>Detailed CSV</a>
+            <a className="secondary" href={`/api/documents/${jobId}/export?view=details&format=json`}>Detailed JSON</a>
+            <a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=xlsx`}>Summary Excel</a>
+            <a className="secondary" href={`/api/documents/${jobId}/export?view=summary&format=csv`}>Summary CSV</a>
+          </div>
+        </div>
+      </details>
       <ReviewFields jobId={jobId} fields={reviewFields} ocrEnabled={ocrEnabled} />
     </section>}
 
