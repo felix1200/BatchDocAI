@@ -2,17 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   FREE_AI_PAGES_PER_ACCOUNT,
+  FREE_AI_PAGES_PER_DAY,
+  getStartOfUtcDayIso,
   getFreePagesRemaining,
   estimateFreeAndPaidPages,
   calculateSettledPageCharges,
 } from "../lib/free-page-quota.ts";
 
-test("each account starts with ten free AI pages", () => {
+test("each account gets ten free AI pages per UTC day", () => {
+  assert.equal(FREE_AI_PAGES_PER_DAY, 10);
   assert.equal(FREE_AI_PAGES_PER_ACCOUNT, 10);
   assert.equal(getFreePagesRemaining(0), 10);
+  assert.equal(getStartOfUtcDayIso(new Date("2027-01-02T23:59:59.000Z")), "2027-01-02T00:00:00.000Z");
 });
 
-test("free page usage is deducted from the lifetime allowance", () => {
+test("free page usage is deducted from today's allowance", () => {
   assert.equal(getFreePagesRemaining(1), 9);
   assert.equal(getFreePagesRemaining(9), 1);
   assert.equal(getFreePagesRemaining(10), 0);

@@ -1,8 +1,14 @@
-export const FREE_AI_PAGES_PER_ACCOUNT = 10;
+export const FREE_AI_PAGES_PER_DAY = 10;
+// Backwards-compatible alias; the free allowance now resets every UTC day.
+export const FREE_AI_PAGES_PER_ACCOUNT = FREE_AI_PAGES_PER_DAY;
+
+export function getStartOfUtcDayIso(now: Date = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+}
 
 export function getFreePagesRemaining(netReservedPages: number): number {
   const used = Number.isFinite(netReservedPages) ? Math.max(0, netReservedPages) : 0;
-  return Math.max(0, FREE_AI_PAGES_PER_ACCOUNT - used);
+  return Math.max(0, FREE_AI_PAGES_PER_DAY - used);
 }
 
 export function estimateFreeAndPaidPages(totalPages: number, freePagesAvailable: number) {

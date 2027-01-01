@@ -28,8 +28,8 @@ The adapter calls the OpenAI-compatible Chat Completions endpoint with image inp
 
 - Users must be authenticated and own the batch and file.
 - All pages must contain non-empty text (selectable PDF text or OCR) before AI credits are reserved.
-- Each account has a one-time free allowance of 10 successfully AI-processed pages. Once exhausted, paid credits are required when paid launch is enabled.
-- One page of free allowance or one paid credit is reserved per page; only successfully completed AI pages are charged.
+- Each account has a daily free allowance of up to 10 successfully AI-processed pages per UTC day, reset at 00:00 UTC. Once today's allowance is exhausted, paid credits are required only when paid launch is enabled.
+- One page of daily free allowance or one paid credit is reserved per page; only successfully completed AI pages are charged.
 - Failed or unprocessed page reservations are returned by the settlement RPC.
 - Files are processed one per bounded serverless request; users can safely continue large batches.
 - A file lease recovers interrupted requests; AI attempts are limited to three.

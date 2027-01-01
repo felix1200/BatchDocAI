@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { isExtractionProviderConfigured } from "@/lib/extraction/provider";
 import { isOcrProviderConfigured } from "@/lib/extraction/ocr";
+import { FREE_AI_PAGES_PER_DAY } from "@/lib/free-page-quota";
+import { DOCUMENT_RETENTION_DAYS } from "@/lib/retention";
 
 export async function GET() {
   const supabaseEnvironmentConfigured = Boolean(
@@ -41,9 +43,12 @@ export async function GET() {
       launchReady,
       processingReady,
       processingMode: "request-driven-resumable",
-      freeAiPagesPerAccount: 10,
+      freeAiPagesPerDay: FREE_AI_PAGES_PER_DAY,
+      freeAiPagesReset: "daily-utc",
+      documentRetentionDays: DOCUMENT_RETENTION_DAYS,
+      cleanupCronConfigured: Boolean(process.env.CRON_SECRET),
       paymentsEnabled: !freeAccessMode,
     },
-    note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Each account currently receives the first ten successfully AI-processed pages free; payment checkout is not currently enabled.",
+    note: "Environment checks confirm configuration values are present; they do not prove live AI/OCR provider calls succeed. Use synthetic PDFs for acceptance testing. Each account currently receives up to ten successfully AI-processed pages free per UTC day; payment checkout is not currently enabled. Uploaded documents are automatically deleted after 30 days.",
   }, { status: coreReady ? 200 : 503 });
 }

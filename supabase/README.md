@@ -13,6 +13,8 @@ The repository's `supabase/migrations/` directory contains the incremental chang
 
 `20270101000000_restore_reservation_guards_for_ten_free_pages.sql` must be applied after `20261222010000_increase_free_ai_pages_to_ten.sql`: the 10-page migration replaced `reserve_document_job_credits` with a version that dropped the deletion/finalization/OCR-lease guards, and this follow-up restores them while keeping the 10-page allowance and auto-provisioning a missing `credit_accounts` row.
 
+`20270102000000_daily_free_ai_pages.sql` must be applied after that restoration migration: it keeps all guards and changes the free AI allowance to up to 10 successfully AI-processed pages per UTC day, resetting at 00:00 UTC. Existing ledger rows remain; only reservations created in the current UTC day count toward the daily limit.
+
 The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, processing events, and payment reconciliation issues. RLS is enabled on all application tables.
 
 ## Reconstructed bootstrap snapshot

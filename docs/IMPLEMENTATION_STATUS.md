@@ -139,8 +139,8 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 ## Free beta launch configuration (2026-12-22)
 
 - Beta is the default application mode. Paid checkout is enabled only when `BATCHDOC_PAID_LAUNCH_ENABLED=true` is explicitly set; legacy billing variables cannot turn payments on by themselves. Payment checkout API returns HTTP 410 while beta mode is active, even if legacy Waffo credentials exist.
-- Home and pricing pages now advertise a free beta. Pricing and terms explain that each account receives a one-time allowance of 10 successfully AI-processed pages; payment and additional paid processing are unavailable during beta.
-- The existing atomic database credit reservation and settlement RPCs remain in use. This preserves the ten-page free allowance and prevents concurrent requests from bypassing the account limit. Failed/unprocessed pages follow the existing settlement/refund behavior.
+- Home and pricing pages now advertise a free beta. Pricing and terms explain the free daily AI page allowance; payment and additional paid processing are unavailable during beta.
+- The existing atomic database credit reservation and settlement RPCs remain in use. They enforce the daily free allowance and prevent concurrent requests from bypassing the account limit. Failed/unprocessed pages follow the existing settlement/refund behavior.
 - Public legal/contact pages now fall back to the owner-confirmed details: YuMuFeng; SANDUN HANGZHOU ZHEJIANG; yumufeng1219@gmail.com. Matching Vercel environment variables should still be configured for explicit production settings.
 - Health endpoint reports beta mode, the ten-page allowance, AI/OCR configuration, and processing readiness. Environment checks do not prove successful live provider calls.
 - Payments, Waffo products, and checkout are deliberately out of scope until a separate paid-launch decision.
@@ -149,12 +149,14 @@ Billing and Waffo Pancake are tracked separately from this document-processing a
 
 ## Free beta allowance update (2026-12-22)
 
-- Owner confirmed the free beta allowance is 10 successfully AI-processed PDF pages per account (one-time lifetime allowance, not daily).
+- The free AI page allowance is 10 successfully AI-processed PDF pages per account per UTC day and resets at 00:00 UTC (superseded the earlier one-time lifetime rule).
 - Login page now advertises the same 10-page beta allowance.
 - Email magic-link submission disables the button and shows a 10-second countdown to prevent accidental duplicate sends.
 - OAuth buttons are rendered only for providers reported enabled by Supabase Auth settings; supported providers include Google, GitHub, Facebook, Apple, Microsoft, LinkedIn, Discord, and X. Provider buttons do not imply that provider credentials are configured.
 - Updated the shared quota constant, pricing and terms copy, health metadata, and AI-limit messaging.
-- Added a database migration that updates the atomic `reserve_document_job_credits` RPC to reserve up to 10 free pages. Existing ledger usage is preserved; accounts are not reset. Failed pages still restore their reserved free allowance through the existing settlement RPC.
+- Database migration `20270102000000_daily_free_ai_pages.sql` updates the atomic `reserve_document_job_credits` RPC to reserve up to 10 free pages per UTC day; the allowance resets at 00:00 UTC without rollover. Failed pages still restore their reserved free allowance through the existing settlement RPC.
+- Privacy Policy, Terms, pricing page, login page, dashboard, and batch workspace explain the daily reset (00:00 UTC) and the 30-day automatic deletion policy. `app/api/cron/cleanup` plus `vercel.json` schedule a daily cleanup that deletes batches and private storage objects older than 30 days when `CRON_SECRET` is configured.
+- Resend is documented as the Supabase Auth custom SMTP provider for magic-link and password-reset email delivery. AI/OCR providers remain unchanged for now; Waffo checkout remains integrated but disabled behind `BATCHDOC_PAID_LAUNCH_ENABLED`.
 - Owner confirmed the selected AI and OCR services. The production environment still needs to be inspected and live synthetic-PDF calls must pass; provider selection confirmation alone does not prove production credentials or successful API calls.
 
 

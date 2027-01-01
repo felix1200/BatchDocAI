@@ -8,7 +8,7 @@ import ReviewFields from "@/components/ReviewFields";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 import BatchFilesList from "@/components/BatchFilesList";
 import DeleteBatchButton from "@/components/DeleteBatchButton";
-import { getFreePagesRemaining } from "@/lib/free-page-quota";
+import { FREE_AI_PAGES_PER_DAY, getFreePagesRemaining, getStartOfUtcDayIso } from "@/lib/free-page-quota";
 
 type DashboardField = {
   id: string;
@@ -146,7 +146,8 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
 
   const { data: freeLedger } = await supabase.from("credit_ledger")
     .select("amount,event_type").eq("user_id", user.id)
-    .in("event_type", ["free_trial_reservation", "free_trial_refund"]);
+    .in("event_type", ["free_trial_reservation", "free_trial_refund"])
+    .gte("created_at", getStartOfUtcDayIso());
   const freePagesUsed = Math.max(0, -(freeLedger || []).reduce((sum, item) => sum + item.amount, 0));
   const freePagesRemaining = getFreePagesRemaining(freePagesUsed);
 
@@ -279,7 +280,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         <div className="cards" style={{ marginBottom: 16 }}>
           <div><span className="muted">Status</span><h3>{jobStatusLabel}</h3></div>
           <div><span className="muted">Paid credits</span><h3>{estimatedPaidCredits}</h3></div>
-          <div><span className="muted">Free AI pages remaining</span><h3>{freePagesRemaining} / 10</h3></div>
+          <div><span className="muted">Free AI pages remaining today</span><h3>{freePagesRemaining} / {FREE_AI_PAGES_PER_DAY}</h3></div>
         </div>
         {!showTypeSelector && <BatchFilesList jobId={jobId} files={typedFiles} />}
       </div>
@@ -290,6 +291,6 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <p className="muted">Permanently remove this batch, its private PDFs, extracted text, and review results. This cannot be undone.</p>
       <DeleteBatchButton jobId={job.id} enabled={storageReady} />
     </section>
-    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. Each account currently receives its first 10 successfully AI-processed pages free. No payment is required right now. All extracted fields require human review.</p>
+    <p className="notice">Uploading, selectable-text extraction, and OCR preparation do not deduct credits. Each account currently receives up to 10 successfully AI-processed pages free per day; the allowance resets at 00:00 UTC. No payment is required right now. All extracted fields require human review.</p>
   </main>;
 }

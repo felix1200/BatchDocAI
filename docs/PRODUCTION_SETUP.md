@@ -13,7 +13,26 @@ Set these in the Vercel project:
 
 Do not put the Supabase secret key in a NEXT_PUBLIC_* variable.
 
-## 2. Public business and support information
+## 2. Email delivery with Resend (Supabase Auth SMTP)
+
+The application's sign-in magic links, email verification, and password reset emails are sent by Supabase Auth. Configure Resend as the custom SMTP provider in Supabase Dashboard:
+
+1. In Resend, verify your sending domain (add the DNS records Resend shows, including SPF/DKIM) and create an API key.
+2. In Supabase Dashboard, open Project Settings → Authentication → Emails → SMTP Settings and enable Custom SMTP:
+   - Host: `smtp.resend.com`
+   - Port: `465` (SSL) or `587` (STARTTLS)
+   - Username: `resend`
+   - Password: the Resend API key (`re_...`)
+   - Sender email: an address on your verified domain, for example `no-reply@yourdomain.com`
+   - Sender name: `BatchDoc AI`
+3. In Authentication → URL Configuration, set the Site URL to your production URL and add redirect URLs:
+   - `https://YOUR_DOMAIN/auth/callback`
+   - `http://localhost:3000/auth/callback` for local development
+4. Send a test magic link from `/login` and check Resend → Emails for delivery status and Supabase Auth logs for errors.
+
+No Resend key is stored in the application environment; it is only entered into Supabase Auth SMTP settings.
+
+## 3. Public business and support information
 
 - LEGAL_ENTITY_NAME
 - BUSINESS_ADDRESS
@@ -21,9 +40,9 @@ Do not put the Supabase secret key in a NEXT_PUBLIC_* variable.
 
 These values are displayed on Contact, Privacy, Terms, and Refund Policy pages. The health endpoint will not report launch readiness without them.
 
-## 3. Waffo Pancake payments (only when paid launch is enabled)
+## 4. Waffo Pancake payments (only when paid launch is enabled; disabled for now)
 
-Paid checkout is off by default. While `BATCHDOC_PAID_LAUNCH_ENABLED` is not `true`, BatchDoc AI runs as a free beta: `/api/billing/checkout` returns HTTP 410 and the pricing page advertises only the 10 free AI-processed pages per account. Enable payments only after all of the following are configured and tested.
+Paid checkout is off by default. While `BATCHDOC_PAID_LAUNCH_ENABLED` is not `true`, BatchDoc AI runs as a free beta: `/api/billing/checkout` returns HTTP 410 and the pricing page advertises only the daily 10 free AI-processed pages per account. Payments remain disabled until traffic grows; the Waffo integration and database credit functions stay in place for future launch. Enable payments only after all of the following are configured and tested.
 
 Set `BATCHDOC_PAID_LAUNCH_ENABLED=true` in addition to the server-only Waffo credentials:
 
@@ -51,7 +70,7 @@ Subscribe to:
 
 The handler verifies the raw body signature, deduplicates by Waffo's eventType + eventId, checks actual charged/refunded amounts, currency, merchant order reference, and configured product identity.
 
-## 4. AI field extraction provider
+## 5. AI field extraction provider
 
 Set:
 
@@ -62,7 +81,7 @@ Set:
 
 The provider must support Chat Completions and response_format: { type: "json_object" }. Choose a model/provider whose retention, training, and data-processing terms are suitable for business documents.
 
-## 5. Scanned PDF OCR provider (Qwen3.5-OCR)
+## 6. Scanned PDF OCR provider (Qwen3.5-OCR)
 
 Set these server-only variables:
 
@@ -77,7 +96,19 @@ Only pages without selectable text are sent for OCR. For each request the applic
 
 Use synthetic or otherwise authorized documents for testing. Review the provider's data retention, training, region, and contractual terms before sending confidential business documents.
 
-## 6. Deployment and acceptance checks
+## 7. 30-day document retention cleanup
+
+Uploaded PDFs and derived document data are automatically deleted in batches after 30 days. The cleanup endpoint is `GET /api/cron/cleanup`, scheduled daily at 03:00 UTC by the `vercel.json` cron configuration.
+
+Set `CRON_SECRET` in Vercel Production to a long random value. Vercel Cron sends it automatically as `Authorization: Bearer $CRON_SECRET`. The endpoint returns 503 if `CRON_SECRET` is missing and 401 for incorrect credentials. You can also trigger it manually:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" https://YOUR_DOMAIN/api/cron/cleanup
+```
+
+Each run processes up to 25 expired batches (private PDFs, temporary OCR images, page text, extraction results, and job records); if you have more expired batches, run the endpoint more often or increase `DELETE_BATCH_SIZE`. Access does not expose any document data.
+
+## 8. Deployment and acceptance checks
 
 After setting the environment variables, redeploy the Vercel production environment and open:
 
@@ -90,7 +121,9 @@ The response includes:
 - checks.legalContactConfigured
 - checks.freeAccessMode, checks.paymentsEnabled
 - checks.processingReady, checks.launchReady
-- checks.mode (`free-access` or `billing-enabled`), checks.freeAiPagesPerAccount (10)
+- checks.mode (`free-access` or `billing-enabled`)
+- checks.freeAiPagesPerDay (10), checks.freeAiPagesReset (`daily-utc`)
+- checks.documentRetentionDays (30), checks.cleanupCronConfigured
 
 These flags confirm environment presence and enable flags only; they do not prove that live AI/OCR provider calls succeed.
 
@@ -102,14 +135,15 @@ Before serving customers, test:
 5. Batch deletion; confirm PDFs and derived document data are removed.
 6. When paid launch is enabled: successful Waffo checkout and duplicate webhook delivery; partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
 
-## 7. Important operational limits
+## 9. Important operational limits
 
 - 20 files per batch.
 - 30 MB per PDF.
 - 100 pages per PDF.
 - 500 pages per batch.
-- One page of the one-time 10-page free AI allowance or one paid credit per successfully completed page; failed/unprocessed pages are restored during settlement.
-- OCR and selectable-text extraction do not consume BatchDoc credits or the free AI allowance, but the third-party OCR provider may charge separately.
+- Up to 10 successfully AI-processed pages per account per UTC day are free; the daily allowance resets at 00:00 UTC and unused pages do not carry over. One paid credit covers one additional successfully completed page when paid launch is enabled; failed/unprocessed pages are restored during settlement.
+- Uploaded documents and derived results are automatically removed after 30 days, or sooner when the batch is deleted.
+- OCR and selectable-text extraction do not consume BatchDoc credits or the daily free AI allowance, but the third-party OCR provider may charge separately.
 - AI and OCR calls have bounded serverless timeouts (45 s AI, 50 s OCR provider request, 60 s route `maxDuration`). The Vercel project plan must permit the configured function duration.
 - Processing is request-driven and resumable, not a permanently running queue worker.
 

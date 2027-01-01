@@ -16,11 +16,15 @@ AI fields are suggestions and always require human review. The current AI adapte
 
 ## Billing
 
-BatchDoc AI currently runs as a free beta: every account receives a one-time allowance of 10 successfully AI-processed pages. Paid checkout is disabled unless `BATCHDOC_PAID_LAUNCH_ENABLED=true` is explicitly configured.
+BatchDoc AI currently runs as a free beta: every account receives up to 10 successfully AI-processed pages per UTC day, and the allowance resets at 00:00 UTC (unused pages do not roll over). Paid checkout is disabled unless `BATCHDOC_PAID_LAUNCH_ENABLED=true` is explicitly configured; when traffic grows, paid plans can be enabled through the existing Waffo integration.
 
 Waffo Pancake authenticated checkout is integrated behind that opt-in flag. The server creates a local order tied to the exact configured Waffo product, and only a signature-verified order.completed webhook can grant credits. refund.succeeded notifications reverse credits proportionally. If refunded credits have already been spent, the account records debt and future purchases or processing refunds repay that debt first.
 
-One page of free allowance or one paid credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page reservations are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
+One page of daily free allowance or one paid credit is reserved per page before AI extraction and only successfully completed AI pages are charged. Unprocessed/failed page reservations are returned during settlement. Upload, selectable-text extraction, OCR preparation, manual review, and exports do not consume BatchDoc credits.
+
+## Privacy and retention
+
+Uploaded PDFs and derived page text, extraction results, and review data are stored privately and automatically deleted after 30 days (or sooner when you delete a batch). A daily Vercel Cron job calls `/api/cron/cleanup`, authenticated with `CRON_SECRET`, to purge expired batches and their storage objects. Sign-in emails can be delivered through Resend as the Supabase Auth custom SMTP provider (see `docs/PRODUCTION_SETUP.md`).
 
 ## Infrastructure
 

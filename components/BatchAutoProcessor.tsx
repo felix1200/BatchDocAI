@@ -129,8 +129,8 @@ export default function BatchAutoProcessor({
       }
       if (jobStatus === "uploaded" && !paidLaunchEnabled && totalPages > freePagesRemaining) {
         setPercent(100);
-        setStage("Text is ready · not enough free AI pages");
-        setMessage(`This batch has ${totalPages} page${totalPages === 1 ? "" : "s"} and your account has ${freePagesRemaining} free AI page${freePagesRemaining === 1 ? "" : "s"} remaining. Paid processing is not available during the free beta. Delete this batch and upload a smaller one with up to ${freePagesRemaining} page${freePagesRemaining === 1 ? "" : "s"}.`);
+        setStage("Text is ready · not enough free AI pages today");
+        setMessage(`This batch has ${totalPages} page${totalPages === 1 ? "" : "s"} and your account has ${freePagesRemaining} free AI page${freePagesRemaining === 1 ? "" : "s"} remaining today. Paid processing is not available during the free beta. Delete this batch and upload a smaller one with up to ${freePagesRemaining} page${freePagesRemaining === 1 ? "" : "s"}, or try again after the daily free allowance resets at 00:00 UTC.`);
         return;
       }
 

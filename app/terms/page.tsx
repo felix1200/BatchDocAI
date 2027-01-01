@@ -11,7 +11,7 @@ export default function TermsPage() {
   return <main className="dashboard">
     <div className="eyebrow">Legal</div>
     <h1>Terms of Service</h1>
-    <p className="muted">Effective date: December 22, 2026</p>
+    <p className="muted">Effective date: January 1, 2027</p>
     <section className="panel">
       <h2>1. Agreement</h2>
       <p>These terms govern your use of BatchDoc AI, operated by {legalName}. By creating an account or using the service, you agree to these terms.</p>
@@ -22,8 +22,8 @@ export default function TermsPage() {
       <h2>4. AI output and human review</h2>
       <p>AI and OCR outputs can be incomplete, inaccurate, or misleading. They are suggestions, not legal, tax, accounting, financial, or professional advice. You must verify every field against the original document before relying on it.</p>
       <h2>5. Free access and future pricing</h2>
-      <p>BatchDoc AI is currently available without payment. Each account may use its first 10 successfully AI-processed PDF pages at no charge. This is a one-time account-level allowance, not a recurring daily allowance. Failed or unprocessed pages do not count as successfully processed free pages. OCR and selectable-text preparation do not consume the ten-page AI allowance.</p>
-      <p>We may introduce paid plans or usage-based charges as the service grows. No user will be charged unless and until paid access is made available, the applicable pricing is clearly displayed, and the user takes an action that expressly agrees to the charge. We will provide notice of pricing changes before charging for previously free access.</p>
+      <p>BatchDoc AI is currently available without payment. Each account may process up to 10 successfully AI-processed PDF pages free per UTC day. The daily allowance resets at 00:00 UTC; unused pages do not roll over. Failed or unprocessed pages do not count as successfully processed free pages. OCR and selectable-text preparation do not consume the daily AI allowance.</p>
+      <p>We may introduce paid plans or usage-based charges as the service grows. No user will be charged unless and until paid access is made available, the applicable pricing is clearly displayed, and the user takes an action that expressly agrees to the charge. We will provide notice of pricing changes before charging for previously free access. Uploaded documents and derived review data are automatically deleted after 30 days as described in our Privacy Policy.</p>
       <h2>6. Availability and limits</h2>
       <p>We may apply file-size, page-count, batch-size, request, and fair-use limits to protect service reliability. We do not guarantee uninterrupted or error-free operation. Free features and limits may be changed with reasonable notice where practicable.</p>
       <h2>7. Suspension and termination</h2>

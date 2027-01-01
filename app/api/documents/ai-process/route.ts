@@ -94,13 +94,13 @@ export async function POST(request: Request) {
         : message.includes("text_extraction_incomplete") || message.includes("upload_batch_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") || message.includes("job_not_reservable") || message.includes("credit_account_not_found") ? 409
         : 400;
       const error = status === 402
-        ? (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true" ? "This batch needs more AI pages than your remaining free allowance. Additional paid processing is not available during the free beta; upload a smaller batch within your remaining free pages." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
+        ? (process.env.BATCHDOC_PAID_LAUNCH_ENABLED !== "true" ? "This batch needs more AI pages than your remaining free allowance today. Additional paid processing is not available during the free beta; upload a smaller batch within your remaining free pages or try again after the daily allowance resets at 00:00 UTC." : "This batch exceeds your remaining free-page allowance. Add credits to process the paid pages.")
         : message.includes("deletion_in_progress") ? "This batch is being deleted. Refresh the page and try again later."
         : message.includes("finalization_in_progress") ? "This batch is still being finalized. Refresh the page and try again shortly."
         : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
         : message.includes("job_not_found") ? "Batch not found. Refresh the page and try again."
         : message.includes("server_only") ? "AI processing is not configured with the correct server credentials. Please check the server environment."
-        : permissionDenied ? "The database denied access to the AI reservation function. Apply the latest Supabase migration (20270101000000_restore_reservation_guards_for_ten_free_pages.sql) in the Supabase SQL Editor, then retry."
+        : permissionDenied ? "The database denied access to the AI reservation function. Apply the latest Supabase migration (20270102000000_daily_free_ai_pages.sql) in the Supabase SQL Editor, then retry."
         : missingFunction ? "The AI reservation database function is missing or out of date. Apply the Supabase migrations in the SQL Editor, then retry."
         : message.includes("job_not_reservable") ? "This batch is no longer waiting to start AI extraction. Refresh the page to see its latest status."
         : message.includes("credit_account_not_found") ? "Your account credit record is missing. Refresh the page and try again; contact support if it persists."
