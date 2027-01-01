@@ -55,3 +55,5 @@
 .review-metrics>div{background:#f8faff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .review-metrics h3{margin:4px 0 0;font-size:22px}
 @media(max-width:760px){.review-metrics{grid-template-columns:1fr}.progress-head{flex-direction:column;gap:6px}}
+.failure-box{margin-top:16px;padding:14px 16px;border:1px solid #f3c7c7;border-radius:10px;background:#fff7f7;font-size:14px;line-height:1.7}
+.failure-box ul{margin:8px 0 0;padding-left:20px}.failure-box code{font-size:12.5px}

@@ -28,6 +28,24 @@ type DashboardPage = {
   extracted_text: string | null;
   ocr_attempts: number;
   ocr_error_code: string | null;
+  ai_status?: string | null;
+  ai_attempts?: number | null;
+  ai_error_code?: string | null;
+};
+
+const failureCodeMessages: Record<string, string> = {
+  EXTRACTION_PROVIDER_HTTP_401: "The AI provider rejected the API key (HTTP 401). Check DOCUMENT_AI_API_KEY.",
+  EXTRACTION_PROVIDER_HTTP_403: "The AI provider forbade the request (HTTP 403). Check the API key permissions.",
+  EXTRACTION_PROVIDER_HTTP_404: "The AI endpoint or model was not found (HTTP 404). Check DOCUMENT_AI_BASE_URL and DOCUMENT_AI_MODEL.",
+  EXTRACTION_PROVIDER_HTTP_429: "The AI provider rate-limited the request or the quota is exhausted (HTTP 429).",
+  EXTRACTION_PROVIDER_EMPTY_RESPONSE: "The AI provider returned an empty response.",
+  EXTRACTION_PROVIDER_INVALID_JSON: "The AI provider returned text that was not valid JSON.",
+  PROVIDER_EVIDENCE_NOT_IN_SOURCE: "The AI returned an evidence excerpt that could not be matched to the source page text.",
+  PROVIDER_EVIDENCE_REQUIRED: "The AI returned a value without the required evidence excerpt.",
+  PROVIDER_EVIDENCE_PAGE_NOT_FOUND: "The AI referenced a source page that does not exist.",
+  PROVIDER_RETURNED_UNSUPPORTED_FIELD: "The AI returned a field that is not allowed for this document type.",
+  PROVIDER_DOCUMENT_TYPE_MISMATCH: "The AI returned a document type that does not match the selected type.",
+  DOCUMENT_TEXT_TOO_LARGE_FOR_SINGLE_AI_REQUEST: "The extracted text is too large for one AI request.",
 };
 
 const SUPPORTED_TYPES = new Set(["commercial_invoice", "business_contract", "purchase_order"]);
@@ -61,12 +79,12 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!user) redirect("/login");
 
   const { data: job } = await supabase.from("document_jobs")
-    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,free_pages_reserved,free_pages_charged,created_at")
+    .select("id,status,total_files,total_pages,processed_pages,failed_pages,estimated_credits,reserved_credits,charged_credits,free_pages_reserved,free_pages_charged,error_code,error_message,created_at")
     .eq("id", jobId).eq("user_id", user.id).maybeSingle();
   if (!job) notFound();
 
   const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code)")
+    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code,ai_status,ai_attempts,ai_error_code)")
     .eq("job_id", jobId).eq("user_id", user.id).order("created_at", { ascending: true });
 
   const typedFiles = (files || []) as unknown as DashboardFile[];
@@ -115,6 +133,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const jobStatusLabel = jobStatusLabels[job.status] || job.status;
   const showTypeSelector = active && !typesReady;
   const aiBlockedByFreeBeta = active && typesReady && aiEnabled && !paidLaunchEnabled && job.total_pages > freePagesRemaining;
+  const aiFailureCodes = Array.from(new Set(
+    typedFiles.flatMap(file => file.document_pages || [])
+      .map(page => page.ai_error_code)
+      .filter((code): code is string => Boolean(code))
+  ));
 
   const filesForDetails = typedFiles.map(file => ({
     id: file.id,
@@ -162,7 +185,15 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     {!active && !hasFields && <section className="panel workflow-panel">
       <div className="step-kicker">No results</div>
       <h2>No extracted fields are available for this batch</h2>
-      <p className="muted">This batch is marked “{jobStatusLabel}” and has no saved field suggestions. Check the files below, or delete this batch and upload it again.</p>
+      <p className="muted">This batch is marked “{jobStatusLabel}” and has no saved field suggestions. Failed AI pages are refunded automatically, so you can delete this batch and upload it again after fixing the cause below.</p>
+      {aiFailureCodes.length > 0 && <div className="failure-box" role="alert">
+        <strong>AI processing failure reason</strong>
+        <ul>
+          {aiFailureCodes.map(code => <li key={code}><code>{code}</code>{failureCodeMessages[code] ? ` — ${failureCodeMessages[code]}` : ""}</li>)}
+        </ul>
+      </div>}
+      {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}
+      {aiFailureCodes.length === 0 && !job.error_code && <p className="muted">No page-level error code was recorded. Check the batch files below or the server logs.</p>}
     </section>}
 
     {hasFields && <section className="panel workflow-panel">

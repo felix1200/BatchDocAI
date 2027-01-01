@@ -263,7 +263,7 @@ export async function POST(request: Request) {
   }
 
   const { data: allPages, error: allPagesError } = await admin.from("document_pages")
-    .select("ai_status")
+    .select("ai_status,ai_error_code")
     .in("file_id", (await admin.from("document_files").select("id").eq("job_id", job.id).eq("user_id", user.id)).data?.map(file => file.id) || []);
   if (allPagesError || !allPages) {
     return NextResponse.json({ error: "Could not verify processing status. Retry this batch." }, { status: 500 });
@@ -272,6 +272,9 @@ export async function POST(request: Request) {
   const pending = allPages.filter(page => ["queued", "processing", "pending"].includes(page.ai_status)).length;
   const completed = allPages.filter(page => page.ai_status === "completed").length;
   const failed = allPages.filter(page => page.ai_status === "failed").length;
+  const failureCodes = Array.from(new Set(
+    allPages.map(page => page.ai_error_code).filter((code): code is string => Boolean(code))
+  ));
 
   if (pending > 0) {
     return NextResponse.json({
@@ -286,12 +289,16 @@ export async function POST(request: Request) {
 
   const finalStatus = completed === job.total_pages ? "completed"
     : completed > 0 ? "partially_completed" : "failed";
+  const failureCode = failureCodes[0] || "some_pages_failed";
+  const failureMessage = failed
+    ? `Failed pages: ${failureCodes.length ? failureCodes.join(", ") : "unknown error"}.`
+    : null;
   const { error: settleError } = await admin.rpc("settle_document_job", {
     p_job_id: job.id,
     p_status: finalStatus,
     p_charged_credits: completed,
-    p_error_code: failed ? "some_pages_failed" : null,
-    p_error_message: failed ? "Some pages could not be processed after the maximum retry attempts." : null,
+    p_error_code: failed ? failureCode : null,
+    p_error_message: failureMessage,
   });
   if (settleError) {
     return NextResponse.json({ error: "Processing finished but credit settlement needs retry. Please contact support with the batch ID." }, { status: 500 });
@@ -308,6 +315,7 @@ export async function POST(request: Request) {
     done: true,
     completedPages: completed,
     failedPages: failed,
+    failureCodes,
     freePages,
     chargedCredits,
     refundedCredits: settledJob?.refunded_credits ?? Math.max(0, reservedCredits - chargedCredits),
