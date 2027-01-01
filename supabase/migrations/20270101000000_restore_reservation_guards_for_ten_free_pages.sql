@@ -57,10 +57,10 @@ begin
     raise exception 'job_not_reservable' using errcode = '22023';
   end if;
 
-  select count(*), coalesce(sum(page_count), 0)
+  select count(*), coalesce(sum(f.page_count), 0)
   into v_file_count, v_page_total
-  from public.document_files
-  where job_id = v_job.id and user_id = p_user_id and status = 'uploaded';
+  from public.document_files f
+  where f.job_id = v_job.id and f.user_id = p_user_id and f.status = 'uploaded';
 
   select count(*),
          count(*) filter (where p.status = 'completed' and nullif(btrim(p.extracted_text), '') is not null)
@@ -134,9 +134,9 @@ begin
       started_at = coalesce(started_at, now())
   where id = v_job.id;
 
-  update public.document_files
+  update public.document_files f
   set status = 'queued'
-  where job_id = v_job.id and user_id = p_user_id;
+  where f.job_id = v_job.id and f.user_id = p_user_id;
 
   update public.document_pages p
   set ai_status = 'queued', ai_error_code = null, ai_processing_started_at = null, ai_processed_at = null
