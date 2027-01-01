@@ -35,6 +35,7 @@ type DashboardPage = {
 
 const failureCodeMessages: Record<string, string> = {
   EXTRACTION_PROVIDER_HTTP_401: "The AI provider rejected the API key (HTTP 401). Check DOCUMENT_AI_API_KEY.",
+  EXTRACTION_PROVIDER_HTTP_402: "The AI provider rejected the request for billing or quota reasons (HTTP 402 Payment Required). Top up the AI provider account or use a key/model with available balance, then retry.",
   EXTRACTION_PROVIDER_HTTP_403: "The AI provider forbade the request (HTTP 403). Check the API key permissions.",
   EXTRACTION_PROVIDER_HTTP_404: "The AI endpoint or model was not found (HTTP 404). Check DOCUMENT_AI_BASE_URL and DOCUMENT_AI_MODEL.",
   EXTRACTION_PROVIDER_HTTP_429: "The AI provider rate-limited the request or the quota is exhausted (HTTP 429).",

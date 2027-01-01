@@ -239,7 +239,12 @@ export async function POST(request: Request) {
         const { data: attemptRows } = await admin.from("document_pages")
           .select("ai_attempts").eq("file_id", nextFile.id);
         const attempts = Math.max(0, ...(attemptRows || []).map(row => row.ai_attempts || 0));
-        const nonRetryable = ["SELECTABLE_TEXT_REQUIRED", "UNSUPPORTED_DOCUMENT_TYPE", "PAGE_STATE_NOT_QUEUED", "PAGE_CLAIM_FAILED"].includes(code);
+        const nonRetryable = [
+          "SELECTABLE_TEXT_REQUIRED",
+          "UNSUPPORTED_DOCUMENT_TYPE",
+          "PAGE_STATE_NOT_QUEUED",
+          "PAGE_CLAIM_FAILED",
+        ].includes(code) || /EXTRACTION_PROVIDER_HTTP_(400|401|402|403|404|422)/.test(code);
         const retry = !nonRetryable && attempts < MAX_ATTEMPTS;
         await admin.from("document_pages").update({
           ai_status: retry ? "queued" : "failed",
