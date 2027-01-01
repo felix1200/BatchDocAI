@@ -50,7 +50,12 @@ export default function AiExtractionPanel({ jobId, totalPages, enabled, jobStatu
           body: JSON.stringify({ jobId }),
         });
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "AI extraction failed.");
+        if (!response.ok) {
+          const detail = result.detail || result.dbCode
+            ? ` [${[result.detail, result.dbCode].filter(Boolean).join(" · ")}]`
+            : "";
+          throw new Error((result.error || "AI extraction failed.") + detail);
+        }
         if (result.done) {
           setMessage(`Finished: ${result.completedPages} pages completed, ${result.failedPages} failed, ${result.freePages ?? 0} free pages used, ${result.chargedCredits} credits charged, ${result.refundedCredits} credits refunded.`);
           setProgress("");

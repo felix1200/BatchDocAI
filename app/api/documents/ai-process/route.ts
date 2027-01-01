@@ -85,9 +85,12 @@ export async function POST(request: Request) {
         details: reserveError.details,
         hint: reserveError.hint,
       });
+      const lowered = message.toLowerCase();
+      const permissionDenied = lowered.includes("permission denied");
+      const missingFunction = lowered.includes("could not find the function") || lowered.includes("does not exist");
       const status = message.includes("insufficient_credits") ? 402
         : message.includes("job_not_found") ? 404
-        : message.includes("server_only") ? 503
+        : message.includes("server_only") || permissionDenied || missingFunction ? 503
         : message.includes("text_extraction_incomplete") || message.includes("upload_batch_incomplete") || message.includes("deletion_in_progress") || message.includes("finalization_in_progress") || message.includes("text_processing_in_progress") || message.includes("job_not_reservable") || message.includes("credit_account_not_found") ? 409
         : 400;
       const error = status === 402
@@ -97,12 +100,14 @@ export async function POST(request: Request) {
         : message.includes("text_processing_in_progress") ? "PDF text extraction or OCR is still running. Wait for it to finish before starting AI extraction."
         : message.includes("job_not_found") ? "Batch not found. Refresh the page and try again."
         : message.includes("server_only") ? "AI processing is not configured with the correct server credentials. Please check the server environment."
+        : permissionDenied ? "The database denied access to the AI reservation function. Apply the latest Supabase migration (20270101000000_restore_reservation_guards_for_ten_free_pages.sql) in the Supabase SQL Editor, then retry."
+        : missingFunction ? "The AI reservation database function is missing or out of date. Apply the Supabase migrations in the SQL Editor, then retry."
         : message.includes("job_not_reservable") ? "This batch is no longer waiting to start AI extraction. Refresh the page to see its latest status."
         : message.includes("credit_account_not_found") ? "Your account credit record is missing. Refresh the page and try again; contact support if it persists."
         : status === 409 ? "Extract selectable text or run OCR on every page before starting AI extraction."
         : /^[a-z0-9_]{2,80}$/i.test(message) ? `This batch cannot be started for AI extraction (${message}).`
         : "This batch cannot be started for AI extraction. Please refresh the page and try again.";
-      return NextResponse.json({ error }, { status });
+      return NextResponse.json({ error, detail: message || null, dbCode: reserveError.code || null }, { status });
     }
     const { data: reservedJob } = await admin.from("document_jobs")
       .select("free_pages_reserved").eq("id", job.id).maybeSingle();
