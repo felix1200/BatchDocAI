@@ -8,6 +8,7 @@ import ReviewFields from "@/components/ReviewFields";
 import RuleExtractionPanel from "@/components/RuleExtractionPanel";
 import BatchFilesList from "@/components/BatchFilesList";
 import DeleteBatchButton from "@/components/DeleteBatchButton";
+import RetryBatchButton from "@/components/RetryBatchButton";
 import { FREE_AI_PAGES_PER_DAY, getFreePagesRemaining, getStartOfUtcDayIso } from "@/lib/free-page-quota";
 
 type DashboardField = {
@@ -106,6 +107,7 @@ type DashboardFile = {
   document_type: string | null;
   status: string;
   created_at: string;
+  storage_path: string;
   document_extractions: DashboardField[] | null;
   document_pages: DashboardPage[] | null;
 };
@@ -122,7 +124,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   if (!job) notFound();
 
   const { data: files } = await supabase.from("document_files")
-    .select("id,original_filename,file_size,page_count,document_type,status,created_at,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code,ai_status,ai_attempts,ai_error_code)")
+    .select("id,original_filename,file_size,page_count,document_type,status,created_at,storage_path,document_extractions(id,field_key,field_value,source_page,evidence,confidence,review_required,user_corrected,corrected_value),document_pages(page_number,status,extracted_text,ocr_attempts,ocr_error_code,ai_status,ai_attempts,ai_error_code)")
     .eq("job_id", jobId).eq("user_id", user.id).order("created_at", { ascending: true });
 
   const typedFiles = (files || []) as unknown as DashboardFile[];
@@ -132,6 +134,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       : field.field_value;
     return {
       id: field.id,
+      fileId: file.id,
       filename: file.original_filename,
       documentType: file.document_type || "unknown",
       fieldKey: field.field_key,
@@ -180,6 +183,21 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   const aiProvider = describeAiPlatform(process.env.DOCUMENT_AI_BASE_URL || "");
   const aiModel = process.env.DOCUMENT_AI_MODEL || "";
 
+  const reviewDocuments = hasFields ? await Promise.all(typedFiles.map(async file => {
+    let pdfUrl: string | null = null;
+    if (file.storage_path) {
+      const { data } = await supabase.storage.from("private-documents").createSignedUrl(file.storage_path, 3600);
+      pdfUrl = data?.signedUrl ?? null;
+    }
+    return {
+      id: file.id,
+      filename: file.original_filename,
+      documentType: file.document_type || "unknown",
+      pdfUrl,
+      pageCount: file.page_count,
+    };
+  })) : [];
+
   const filesForDetails = typedFiles.map(file => ({
     id: file.id,
     original_filename: file.original_filename,
@@ -226,7 +244,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     {!active && !hasFields && <section className="panel workflow-panel">
       <div className="step-kicker">No results</div>
       <h2>No extracted fields are available for this batch</h2>
-      <p className="muted">This batch is marked “{jobStatusLabel}” and has no saved field suggestions. Failed AI pages are refunded automatically, so you can delete this batch and upload it again after fixing the cause below.</p>
+      <p className="muted">This batch is marked “{jobStatusLabel}” and has no saved field suggestions. Failed AI pages are refunded automatically. You can retry this batch without re-uploading, or delete it and upload again after fixing the cause below.</p>
       {aiFailureCodes.length > 0 && <div className="failure-box" role="alert">
         <strong>AI processing failure reason</strong>
         <ul>
@@ -236,24 +254,29 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}
       <p className="muted">AI extraction provider: <strong>{aiProvider.platform}</strong>{aiProvider.host ? ` (${aiProvider.host})` : ""}{aiModel ? ` · model: ${aiModel}` : ""}</p>
       {aiFailureCodes.length === 0 && !job.error_code && <p className="muted">No page-level error code was recorded. Check the batch files below or the server logs.</p>}
+      {job.status === "failed" && <RetryBatchButton jobId={jobId} />}
     </section>}
 
-    {hasFields && <section className="panel workflow-panel">
-      <div className="step-kicker">Review &amp; export</div>
-      <h2>Check the extracted fields and export</h2>
-      <p className="muted">AI has suggested {reviewFields.length} field{reviewFields.length === 1 ? "" : "s"} for this batch. Check each value against its source page and evidence, correct anything that is wrong, and then download the results. Exports always use your saved corrections.</p>
-      <div className="cards review-metrics">
-        <div><span className="muted">Suggested fields</span><h3>{reviewFields.length}</h3></div>
-        <div><span className="muted">Needs review</span><h3>{fieldsNeedingReview}</h3></div>
-        <div><span className="muted">Corrected</span><h3>{correctedFields}</h3></div>
+    {hasFields && <section className="panel workflow-panel review-workspace-panel">
+      <div className="review-topline">
+        <div>
+          <div className="step-kicker">Step 2 · Review &amp; export</div>
+          <h2>Review extracted data</h2>
+          <p className="muted">Click any field to view its source page and evidence. Correct anything that is wrong, then export. Exports always use your saved values.</p>
+        </div>
+        <div className="export-bar">
+          <a className="primary" href={`/api/documents/${jobId}/export?format=xlsx`}>Download Excel</a>
+          <a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>CSV</a>
+          <a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>JSON</a>
+        </div>
       </div>
-      <p className="muted">The main export puts each field label in its own column with the matching value directly below it, one row per document.</p>
-      <div className="actions export-actions">
-        <a className="primary" href={`/api/documents/${jobId}/export?format=xlsx`}>Download Excel</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?format=csv`}>Download CSV</a>
-        <a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>Download JSON</a>
+      <div className="review-stats">
+        <span><strong>{reviewFields.length}</strong> suggested fields</span>
+        <span className={fieldsNeedingReview ? "stat-warn" : ""}><strong>{fieldsNeedingReview}</strong> need review</span>
+        <span><strong>{correctedFields}</strong> corrected</span>
+        <span><strong>{typedFiles.length}</strong> file{typedFiles.length === 1 ? "" : "s"} · {pagesTotal} page{pagesTotal === 1 ? "" : "s"}</span>
       </div>
-      <details className="optional-panel" style={{ marginBottom: 16 }}>
+      <details className="optional-panel" style={{ marginBottom: 18 }}>
         <summary><strong>Advanced export formats</strong></summary>
         <div className="optional-body">
           <p className="muted">Detailed exports list one row per extracted field with source page, evidence, and confidence. Summary exports include one row per document with review counts.</p>
@@ -266,7 +289,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           </div>
         </div>
       </details>
-      <ReviewFields jobId={jobId} fields={reviewFields} ocrEnabled={ocrEnabled} />
+      <ReviewFields jobId={jobId} fields={reviewFields} documents={reviewDocuments} ocrEnabled={ocrEnabled} />
     </section>}
 
     {!hasFields && (!active || !aiEnabled || aiBlockedByFreeBeta) && <RuleExtractionPanel jobId={jobId} files={filesForDetails} />}

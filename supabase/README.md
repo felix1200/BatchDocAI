@@ -15,6 +15,8 @@ The repository's `supabase/migrations/` directory contains the incremental chang
 
 `20270102000000_daily_free_ai_pages.sql` must be applied after that restoration migration: it keeps all guards and changes the free AI allowance to up to 10 successfully AI-processed pages per UTC day, resetting at 00:00 UTC. Existing ledger rows remain; only reservations created in the current UTC day count toward the daily limit.
 
+`20270103000000_retry_failed_jobs.sql` adds `document_jobs.reservation_attempt`, the `reset_failed_document_job` RPC, and attempt-scoped reservation/refund keys so a failed batch can be retried from the workspace without re-uploading. Apply it after the daily-limit migration.
+
 The live schema includes profiles, credit accounts and ledger, payment orders/events, document jobs/files/pages/extractions, processing events, and payment reconciliation issues. RLS is enabled on all application tables.
 
 ## Reconstructed bootstrap snapshot
