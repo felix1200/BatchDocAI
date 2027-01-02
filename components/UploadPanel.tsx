@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PDFDocument } from "pdf-lib";
 import { createClient } from "@/lib/supabase/client";
@@ -18,7 +18,7 @@ async function sha256Hex(buffer: ArrayBuffer) {
   return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export default function UploadPanel() {
+export default function UploadPanel({ freePagesRemaining, paidLaunchEnabled = false }: { freePagesRemaining: number; paidLaunchEnabled?: boolean }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -29,6 +29,38 @@ export default function UploadPanel() {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
   const [duplicateCheck, setDuplicateCheck] = useState<DuplicateFile[] | null>(null);
+  const [selectionPages, setSelectionPages] = useState<number | null>(null);
+  const [selectionChecking, setSelectionChecking] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!files.length) {
+      setSelectionPages(null);
+      setSelectionChecking(false);
+      return;
+    }
+    setSelectionChecking(true);
+    setSelectionPages(null);
+    (async () => {
+      let total = 0;
+      try {
+        for (const file of files) {
+          if (!file.name.toLowerCase().endsWith(".pdf")) throw new Error("invalid");
+          const bytes = await file.arrayBuffer();
+          const pdf = await PDFDocument.load(bytes);
+          total += pdf.getPageCount();
+        }
+        if (!cancelled) setSelectionPages(total);
+      } catch {
+        if (!cancelled) setSelectionPages(null);
+      } finally {
+        if (!cancelled) setSelectionChecking(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [files]);
+
+  const freeLimitExceeded = !paidLaunchEnabled && selectionPages !== null && selectionPages > freePagesRemaining;
 
   function addFiles(incoming: File[]) {
     if (!incoming.length) return;
@@ -92,6 +124,9 @@ export default function UploadPanel() {
       if (!selectedMeta.length) throw new Error("All selected files are duplicates of previous uploads. Choose different files or upload them anyway.");
       const totalPages = selectedMeta.reduce((sum, item) => sum + item.pageCount, 0);
       if (totalPages > MAX_PAGES_PER_BATCH) throw new Error("A batch can contain at most 500 pages.");
+      if (!paidLaunchEnabled && totalPages > freePagesRemaining) {
+        throw new Error(`This selection has ${totalPages} page${totalPages === 1 ? "" : "s"}, but your account has ${freePagesRemaining} free AI page${freePagesRemaining === 1 ? "" : "s"} left today. Remove files to fit within ${freePagesRemaining} page${freePagesRemaining === 1 ? "" : "s"}, or try again after the allowance resets at 00:00 UTC.`);
+      }
 
       setProgress(16);
       setMessage("Preparing secure uploads…");
@@ -169,6 +204,14 @@ export default function UploadPanel() {
       {files.length > 0 && !busy && <span className="upload-summary">{files.length} file{files.length === 1 ? "" : "s"} · {formatBytes(totalBytes)}</span>}
     </div>
 
+    {!paidLaunchEnabled && <div className={`upload-quota${freeLimitExceeded ? " upload-quota-warning" : ""}`} role="status">
+      <span><strong>{freePagesRemaining} free AI page{freePagesRemaining === 1 ? "" : "s"} left today</strong> <span className="muted">· resets at 00:00 UTC</span></span>
+      {files.length > 0 && selectionChecking && <span className="muted">Checking selected page count…</span>}
+      {selectionPages !== null && <span className={freeLimitExceeded ? "upload-error-text" : "muted"}>
+        Selected: {selectionPages} page{selectionPages === 1 ? "" : "s"}{freeLimitExceeded ? ` — reduce to ${freePagesRemaining} page${freePagesRemaining === 1 ? "" : "s"} or fewer to process now` : " — within today's free AI allowance"}
+      </span>}
+    </div>}
+
     <div
       className={`dropzone${dragActive ? " dropzone-active" : ""}${busy ? " dropzone-disabled" : ""}`}
       role="button"
@@ -242,11 +285,11 @@ export default function UploadPanel() {
     </div>}
 
     <div className="actions upload-actions">
-      <button className="button" type="button" disabled={busy || !files.length || Boolean(duplicateCheck)} onClick={() => void upload()}>
-        {busy ? message || "Working…" : `Upload & process${files.length ? ` ${files.length} PDF${files.length === 1 ? "" : "s"}` : ""}`}
+      <button className="button" type="button" disabled={busy || !files.length || Boolean(duplicateCheck) || selectionChecking || freeLimitExceeded} onClick={() => void upload()}>
+        {busy ? message || "Working…" : freeLimitExceeded ? `Too many pages for today's free allowance` : `Upload & process${files.length ? ` ${files.length} PDF${files.length === 1 ? "" : "s"}` : ""}`}
       </button>
       {files.length > 0 && !busy && <button className="secondary button-outline" type="button" onClick={() => { setFiles([]); setDocumentTypes([]); setError(""); setDuplicateCheck(null); }}>Clear all</button>}
-      <span className="muted upload-note">No payment required · free AI pages reset daily</span>
+      <span className="muted upload-note">No payment required · failed pages are not charged</span>
     </div>
 
     {busy && <div className="upload-progress" aria-live="polite">

@@ -104,6 +104,31 @@ const failureCodeMessages: Record<string, string> = {
   PROVIDER_INVALID_OUTPUT: "The AI returned JSON that does not match the expected field schema.",
 };
 
+const userFailureMessages: Record<string, string> = {
+  EXTRACTION_PROVIDER_HTTP_401: "Automated processing is temporarily unavailable. Please retry later or contact support.",
+  EXTRACTION_PROVIDER_HTTP_402: "Automated processing is temporarily unavailable. Please retry later or contact support.",
+  EXTRACTION_PROVIDER_HTTP_403: "Automated processing is temporarily unavailable. Please retry later or contact support.",
+  EXTRACTION_PROVIDER_HTTP_404: "Automated processing is temporarily unavailable. Please retry later or contact support.",
+  EXTRACTION_PROVIDER_HTTP_429: "The processing service is busy right now. Wait a few minutes, then retry.",
+  EXTRACTION_PROVIDER_EMPTY_RESPONSE: "The document could not be read automatically. Please retry, or upload a clearer PDF.",
+  EXTRACTION_PROVIDER_INVALID_JSON: "The document could not be interpreted automatically. Please retry, or upload a clearer PDF.",
+  PROVIDER_EVIDENCE_NOT_IN_SOURCE: "Some suggested values could not be matched to the source page, so they were not saved. Retry with a clear text-based PDF.",
+  PROVIDER_LINE_ITEM_EVIDENCE_REQUIRED: "Some invoice line items could not be verified against the source page. Please retry.",
+  PROVIDER_LINE_ITEM_EVIDENCE_NOT_IN_SOURCE: "Some invoice line items could not be matched to the source page. Please retry with a clearer PDF.",
+  PROVIDER_RETURNED_UNSUPPORTED_LINE_ITEMS: "The extracted document did not match the selected document type. Check the document type and retry.",
+  PROVIDER_EVIDENCE_REQUIRED: "A suggested value was missing its source evidence and was not saved. Please retry.",
+  PROVIDER_EVIDENCE_PAGE_NOT_FOUND: "A suggested value referenced an unavailable page and was not saved. Please retry.",
+  PROVIDER_RETURNED_UNSUPPORTED_FIELD: "The document did not match the selected document type. Check the document type and retry.",
+  PROVIDER_DOCUMENT_TYPE_MISMATCH: "The document did not match the selected document type. Check the document type and retry.",
+  DOCUMENT_TEXT_TOO_LARGE_FOR_SINGLE_AI_REQUEST: "This PDF contains too much text for a single processing request. Split it into smaller files and upload again.",
+};
+
+function describeFailureForUser(code: string) {
+  if (userFailureMessages[code]) return userFailureMessages[code];
+  if (code.startsWith("PROVIDER_INVALID_OUTPUT")) return "The extracted result could not be validated. Please retry, or upload a clearer PDF.";
+  return "Automated processing did not finish for this page. Failed pages are not counted against your free AI allowance.";
+}
+
 function describeFailureCode(code: string) {
   if (failureCodeMessages[code]) return failureCodeMessages[code];
   if (code.startsWith("PROVIDER_INVALID_OUTPUT")) return failureCodeMessages.PROVIDER_INVALID_OUTPUT;
@@ -291,6 +316,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       .map(page => page.ai_error_code)
       .filter((code): code is string => Boolean(code))
   ));
+  const failedPageCount = typedFiles.reduce(
+    (sum, file) => sum + (file.document_pages || []).filter(page => page.ai_status === "failed").length,
+    0,
+  );
+  const showDiagnostics = process.env.BATCHDOC_SHOW_DIAGNOSTICS === "true";
   const aiProvider = describeAiPlatform(process.env.DOCUMENT_AI_BASE_URL || "");
   const aiModel = process.env.DOCUMENT_AI_MODEL || "";
 
@@ -354,21 +384,34 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
 
     {!active && !hasFields && <section className="panel workflow-panel">
       <div className="step-kicker">No results</div>
-      <h2>No extracted fields are available for this batch</h2>
-      <p className="muted">This batch is marked “{jobStatusLabel}” and has no saved field suggestions. Failed AI pages are refunded automatically. You can retry this batch without re-uploading, or delete it and upload again after fixing the cause below.</p>
+      <h2>We could not extract fields from this batch</h2>
+      <p className="muted">No field suggestions were saved for this batch. Failed pages are not counted against your free AI allowance. You can retry without re-uploading, or delete the batch and try a clearer or smaller PDF.</p>
       {aiFailureCodes.length > 0 && <div className="failure-box" role="alert">
-        <strong>AI processing failure reason</strong>
+        <strong>What happened</strong>
         <ul>
-          {aiFailureCodes.map(code => <li key={code}><code>{code}</code>{describeFailureCode(code) ? ` — ${describeFailureCode(code)}` : ""}</li>)}
+          {Array.from(new Set(aiFailureCodes.map(describeFailureForUser))).map(message => <li key={message}>{message}</li>)}
         </ul>
       </div>}
-      {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}
-      <p className="muted">AI extraction provider: <strong>{aiProvider.platform}</strong>{aiProvider.host ? ` (${aiProvider.host})` : ""}{aiModel ? ` · model: ${aiModel}` : ""}</p>
-      {aiFailureCodes.length === 0 && !job.error_code && <p className="muted">No page-level error code was recorded. Check the batch files below or the server logs.</p>}
+      {aiFailureCodes.length === 0 && <p className="muted">The processing service did not return a page-level reason. Please retry; if the problem continues, contact support with batch ID {job.id.slice(0, 8)}.</p>}
       {job.status === "failed" && <RetryBatchButton jobId={jobId} />}
+      {showDiagnostics && <div className="failure-box">
+        <strong>Operator diagnostics</strong>
+        {aiFailureCodes.length > 0 && <ul>
+          {aiFailureCodes.map(code => <li key={code}><code>{code}</code>{describeFailureCode(code) ? ` — ${describeFailureCode(code)}` : ""}</li>)}
+        </ul>}
+        {job.error_code && <p className="muted">Batch error code: <code>{job.error_code}</code>{job.error_message ? ` — ${job.error_message}` : ""}</p>}
+        <p className="muted">AI extraction provider: <strong>{aiProvider.platform}</strong>{aiProvider.host ? ` (${aiProvider.host})` : ""}{aiModel ? ` · model: ${aiModel}` : ""}</p>
+      </div>}
     </section>}
 
     {hasFields && <section className="panel workflow-panel review-workspace-panel">
+      {failedPageCount > 0 && <div className="validation-alert" role="alert">
+        <strong>Results incomplete — {failedPageCount} page{failedPageCount === 1 ? "" : "s"} failed</strong>
+        <p className="muted">Some pages could not be processed automatically, so the extracted data below may be incomplete. Failed pages were not counted against your free AI allowance. To process them again, upload the affected PDF as a new smaller batch.</p>
+        {aiFailureCodes.length > 0 && <ul>
+          {Array.from(new Set(aiFailureCodes.map(describeFailureForUser))).map(message => <li key={message}>{message}</li>)}
+        </ul>}
+      </div>}
       <div className="review-topline">
         <div>
           <div className="step-kicker">Step 2 · Review &amp; export</div>
@@ -381,6 +424,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <a className="secondary" href={`/api/documents/${jobId}/export?format=json`}>JSON</a>
         </div>
       </div>
+      {fieldsNeedingReview > 0 && <p className="muted export-warning">You can export now, but {fieldsNeedingReview} field{fieldsNeedingReview === 1 ? "" : "s"} still need review. Exports always use your saved values.</p>}
       <div className="review-stats">
         <span><strong>{reviewFields.length}</strong> suggested fields</span>
         <span className={fieldsNeedingReview ? "stat-warn" : ""}><strong>{fieldsNeedingReview}</strong> need review</span>
@@ -413,7 +457,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <div className="optional-body">
         <div className="cards" style={{ marginBottom: 16 }}>
           <div><span className="muted">Status</span><h3>{jobStatusLabel}</h3></div>
-          <div><span className="muted">Paid credits</span><h3>{estimatedPaidCredits}</h3></div>
+          {paidLaunchEnabled && <div><span className="muted">Paid credits</span><h3>{estimatedPaidCredits}</h3></div>}
           <div><span className="muted">Free AI pages remaining today</span><h3>{freePagesRemaining} / {FREE_AI_PAGES_PER_DAY}</h3></div>
         </div>
         {!showTypeSelector && <BatchFilesList jobId={jobId} files={typedFiles} />}

@@ -113,6 +113,11 @@ export default function HomePage() {
             <a className="button" href="/login">Start for free</a>
             <a className="secondary" href="/pricing">Free usage details</a>
           </div>
+          <div className="trust-points" aria-label="Service highlights">
+            <span>✓ No credit card required</span>
+            <span>✓ Private document storage</span>
+            <span>✓ 30-day automatic deletion</span>
+          </div>
           <p className="notice">You can currently use BatchDoc AI for free. Each account includes up to 10 successfully AI-processed PDF pages per day at no charge, resetting at 00:00 UTC. No payment is required at this time. We may introduce paid plans as the service grows and will communicate any pricing changes before charging users. AI and OCR availability depends on configured service providers. Verify every extracted field against the original document.</p>
         </div>
         <div className="preview">

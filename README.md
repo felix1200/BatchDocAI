@@ -4,8 +4,8 @@ BatchDoc AI is a Next.js application for batch PDF intake, scanned-document OCR,
 
 ## Product workflow
 
-1. Sign in with Supabase email magic link, username/password, or an enabled social provider (the login page only shows social providers enabled in Supabase Auth).
-2. Upload up to 20 PDF files per batch (30 MB and 100 pages per file; 500 pages per batch).
+1. Create an account or sign in from `/login` with email + password, email magic link, username/password (existing accounts), or an enabled social provider. Signed-in users can sign out from the dashboard.
+2. Upload up to 20 PDF files per batch (30 MB and 100 pages per file; 500 pages per batch). During the free beta the uploader checks the selected PDFs' total page count against the remaining daily free AI allowance before creating a batch.
 3. Extract selectable PDF text for free.
 4. Recognize scanned/image-only pages with the configured Qwen3.5-OCR provider through the OpenAI-compatible Chat Completions API (each page is rendered to a temporary PNG in private storage and sent to the provider as a short-lived signed image URL).
 5. Run AI-assisted field extraction for commercial invoices, purchase orders, and business contracts.
@@ -31,6 +31,13 @@ Commercial invoices also extract editable line items (`description`, `quantity`,
 Uploaded PDFs and derived page text, extraction results, and review data are stored privately and automatically deleted after 30 days (or sooner when you delete a batch). A daily Vercel Cron job calls `/api/cron/cleanup`, authenticated with `CRON_SECRET`, to purge expired batches and their storage objects. Sign-in emails can be delivered through Resend as the Supabase Auth custom SMTP provider (see `docs/PRODUCTION_SETUP.md`).
 
 Public trust pages are available at `/security` and `/dpa` (Data Processing Agreement template and subprocessor categories). In the dashboard, users can self-serve **Delete all documents** or **Delete account and all data**; both routes require a signed-in session, confirmation, and server-only admin storage access. See `docs/PRODUCTION_SETUP.md` for operational notes.
+
+## Launch UX
+
+- The login page provides separate **Sign in** and **Create account** tabs, friendly auth callback errors, and cross-device email link support when the Supabase email template uses `token_hash`.
+- The dashboard shows remaining daily free AI pages prominently and hides credit/debt balances during the free beta; batches are paginated (20 per page).
+- Partial batch failures show a **Results incomplete** banner in review, listing affected pages and friendly reasons without charging failed pages.
+- Technical provider/database messages are hidden from end users by default; set `BATCHDOC_SHOW_DIAGNOSTICS=true` only temporarily for operator debugging. Raw details remain in server logs and stored error codes.
 
 ## SEO and GEO
 

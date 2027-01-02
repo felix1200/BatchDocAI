@@ -344,7 +344,7 @@ export default function ReviewFields({
           <button className="secondary button-outline small-button" type="button" disabled={safePage <= 1} onClick={() => setActivePage(page => Math.max(1, page - 1))}>← Prev</button>
           <span className="muted">Page {safePage} of {documentPageCount}</span>
           <button className="secondary button-outline small-button" type="button" disabled={safePage >= documentPageCount} onClick={() => setActivePage(page => Math.min(documentPageCount, page + 1))}>Next →</button>
-          {activeDocument?.pdfUrl && <a className="secondary small-link" href={activeDocument.pdfUrl} target="_blank" rel="noreferrer">Open PDF ↗</a>}
+          {activeDocument?.pdfUrl && <a className="secondary button-outline small-button" href={activeDocument.pdfUrl} target="_blank" rel="noreferrer">Open PDF ↗</a>}
         </div>
         {activeDocument?.pdfUrl
           ? <iframe

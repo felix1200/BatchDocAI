@@ -31,6 +31,14 @@ type Props = {
 
 const ACTIVE_STATUSES = new Set(["uploaded", "queued", "processing"]);
 
+function friendlyProcessingError(message: string, jobId: string) {
+  const fallback = `Processing paused before completion. Completed pages were kept, and failed pages are not charged. Click Retry; if it keeps happening, contact support with batch reference ${jobId.slice(0, 8)}.`;
+  if (!message) return fallback;
+  const technical = /migration|supabase|document_ai|api_key|extraction_provider|provider_|permission denied|schema|database|sql|credit_account|reserve_document|not configured|not enabled|temporarily unavailable on this server/i;
+  if (technical.test(message) || /\[[^\]]*\]/.test(message)) return fallback;
+  return message;
+}
+
 export default function BatchAutoProcessor({
   jobId,
   jobStatus,
@@ -124,7 +132,7 @@ export default function BatchAutoProcessor({
       if (!aiEnabled) {
         setPercent(100);
         setStage("Text is ready");
-        setMessage("Text preparation is complete, but AI extraction is not configured on this server. Contact the administrator or use the optional free rule suggestions below.");
+        setMessage("Text preparation is complete. Automated field extraction is temporarily unavailable, but you can still use the basic suggestions below or try again later.");
         return;
       }
       if (jobStatus === "uploaded" && !paidLaunchEnabled && totalPages > freePagesRemaining) {
@@ -147,10 +155,8 @@ export default function BatchAutoProcessor({
         });
         const result = await response.json();
         if (!response.ok) {
-          const detail = result.detail || result.dbCode
-            ? ` [${[result.detail, result.dbCode].filter(Boolean).join(" · ")}]`
-            : "";
-          throw new Error((result.error || "AI extraction failed.") + detail);
+          console.error("[batch-auto-processor] AI extraction request failed", { jobId, status: response.status, error: result.error, detail: result.detail, dbCode: result.dbCode });
+          throw new Error(result.error || "AI extraction could not be completed.");
         }
         const handledPages = (result.completedPages || 0) + (result.failedPages || 0);
         setPercent(Math.min(96, 60 + Math.round((handledPages / Math.max(1, totalPages)) * 36)));
@@ -169,7 +175,9 @@ export default function BatchAutoProcessor({
       setMessage("This batch is large. Click Retry to continue processing the remaining files.");
       setShowRetry(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Processing failed.");
+      const rawMessage = err instanceof Error ? err.message : "Processing failed.";
+      console.error("[batch-auto-processor] processing paused", { jobId, error: rawMessage });
+      setError(friendlyProcessingError(rawMessage, jobId));
       setStage("Processing paused");
       setMessage("You can safely retry or continue; completed pages and files are not processed again.");
       setShowRetry(true);

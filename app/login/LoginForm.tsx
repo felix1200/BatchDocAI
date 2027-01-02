@@ -23,14 +23,20 @@ const socialProviders: { provider: BatchDocOAuthProvider; label: string }[] = [
   { provider: "x", label: "X" },
 ];
 
+type AuthMode = "signin" | "signup";
+
 export default function LoginForm() {
   const router = useRouter();
+  const [mode, setMode] = useState<AuthMode>("signin");
   const [enabledProviders, setEnabledProviders] = useState<BatchDocOAuthProvider[]>([]);
-  const [providerCheckComplete, setProviderCheckComplete] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [messageTone, setMessageTone] = useState<"info" | "error">("info");
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [emailCooldown, setEmailCooldown] = useState(0);
@@ -44,13 +50,21 @@ export default function LoginForm() {
   useEffect(() => {
     let active = true;
     fetchConfiguredOAuthProviders().then(providers => {
-      if (!active) return;
-      setEnabledProviders(providers);
-      setProviderCheckComplete(true);
-    });
+      if (active) setEnabledProviders(providers);
+    }).catch(() => undefined);
     return () => { active = false; };
   }, []);
 
+  function showMessage(text: string, tone: "info" | "error" = "info") {
+    setMessage(text);
+    setMessageTone(tone);
+  }
+
+  function switchMode(nextMode: AuthMode) {
+    setMode(nextMode);
+    setMessage("");
+    setMessageTone("info");
+  }
 
   async function signInWithProvider(provider: BatchDocOAuthProvider) {
     if (busy) return;
@@ -65,9 +79,9 @@ export default function LoginForm() {
           queryParams: provider === "google" ? { prompt: "select_account" } : undefined,
         },
       });
-      if (error) setMessage("Unable to continue with " + provider + ". Please try another method.");
+      if (error) showMessage("Unable to continue with " + provider + ". Please try another method.", "error");
     } catch {
-      setMessage("This provider is temporarily unavailable. Please try another sign-in method.");
+      showMessage("This provider is temporarily unavailable. Please try another sign-in method.", "error");
     } finally {
       setBusy(false);
     }
@@ -95,16 +109,70 @@ export default function LoginForm() {
       }
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithPassword({ email: signInEmail, password });
-      if (error) throw new Error("Invalid email or password. If you have not verified your email, check your inbox.");
+      if (error) {
+        if (/email not confirmed/i.test(error.message)) {
+          throw new Error("Please confirm your email address using the link we sent, then sign in.");
+        }
+        throw new Error("Invalid email or password. If you are new here, create an account or use an email sign-in link.");
+      }
       router.replace("/dashboard");
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.");
+      showMessage(error instanceof Error ? error.message : "Sign-in failed. Please try again.", "error");
     } finally {
       setBusy(false);
     }
   }
 
+  async function createAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const trimmedEmail = signupEmail.trim();
+    if (!trimmedEmail) {
+      showMessage("Enter your email address.", "error");
+      return;
+    }
+    if (signupPassword.length < 8) {
+      showMessage("Use at least 8 characters for your password.", "error");
+      return;
+    }
+    if (signupPassword !== confirmPassword) {
+      showMessage("The passwords do not match.", "error");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.auth.signUp({
+        email: trimmedEmail,
+        password: signupPassword,
+        options: { emailRedirectTo: `${getAppUrl()}/auth/callback` },
+      });
+      if (error) {
+        if (/already registered|already exists|user already/i.test(error.message)) {
+          showMessage("An account with this email already exists. Sign in instead or reset your password.", "error");
+        } else if (/password/i.test(error.message)) {
+          showMessage(error.message, "error");
+        } else {
+          showMessage("We could not create your account right now. Please try again or use an email sign-in link.", "error");
+        }
+        return;
+      }
+      if (data.session) {
+        router.replace("/dashboard");
+        router.refresh();
+        return;
+      }
+      setMode("signin");
+      setIdentifier(trimmedEmail);
+      showMessage("Account created. Check your inbox to confirm your email address, then sign in.");
+    } catch {
+      showMessage("We could not create your account right now. Please try again.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function sendMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,9 +186,10 @@ export default function LoginForm() {
         email: email.trim(),
         options: { emailRedirectTo: `${getAppUrl()}/auth/callback` },
       });
-      setMessage(error ? error.message : "Check your inbox for the secure sign-in link.");
+      if (error) showMessage(error.message, "error");
+      else showMessage("Check your inbox for a secure sign-in link. If you don't see it, check your spam folder.");
     } catch {
-      setMessage("We could not send the sign-in link. Please try again.");
+      showMessage("We could not send the sign-in link. Please try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -128,7 +197,7 @@ export default function LoginForm() {
 
   async function resetPassword() {
     if (!identifier.includes("@")) {
-      setMessage("Enter your account email address above to receive a password reset link.");
+      showMessage("Enter your account email address above to receive a password reset link.", "error");
       return;
     }
     setBusy(true);
@@ -138,7 +207,10 @@ export default function LoginForm() {
       const { error } = await supabase.auth.resetPasswordForEmail(identifier.trim(), {
         redirectTo: `${getAppUrl()}/auth/callback?next=/auth/reset-password`,
       });
-      setMessage(error ? error.message : "If an account exists for this email, a password reset link has been sent.");
+      if (error) showMessage(error.message, "error");
+      else showMessage("If an account exists for this email, a password reset link has been sent.");
+    } catch {
+      showMessage("We could not send the reset link. Please try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -154,30 +226,52 @@ export default function LoginForm() {
           </button>
         )}
       </div>
-      <div className="auth-divider"><span>or use your email</span></div>
+      <div className="auth-divider"><span>or continue with email</span></div>
     </>}
-    {!providerCheckComplete && <p className="muted auth-hint">Loading available sign-in options…</p>}
-    {providerCheckComplete && enabledProviders.length === 0 && <p className="muted auth-hint">Social sign-in is not currently enabled for this project.</p>}
 
-<div className="auth-divider"><span>email magic link</span></div>
+    <div className="auth-tabs" role="tablist" aria-label="Account access">
+      <button className={`auth-tab${mode === "signin" ? " auth-tab-active" : ""}`} type="button" role="tab" aria-selected={mode === "signin"} onClick={() => switchMode("signin")}>Sign in</button>
+      <button className={`auth-tab${mode === "signup" ? " auth-tab-active" : ""}`} type="button" role="tab" aria-selected={mode === "signup"} onClick={() => switchMode("signup")}>Create account</button>
+    </div>
+
+    {mode === "signin" ? <>
+      <div className="auth-divider"><span>email magic link</span></div>
       <form onSubmit={sendMagicLink}>
         <label className="field" htmlFor="magic-email">Email address</label>
         <input className="input" id="magic-email" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@company.com" />
         <button className="button submit button-outline" type="submit" disabled={busy || emailCooldown > 0}>{emailCooldown > 0 ? `Please wait (${emailCooldown}s)` : busy ? "Sending link…" : "Continue with email link"}</button>
       </form>
-      <div className="auth-divider"><span>or use username and password</span></div>
+      <div className="auth-divider"><span>or sign in with password</span></div>
       <form onSubmit={passwordSignIn}>
         <label className="field" htmlFor="login-identifier">Email or username</label>
-        <input className="input" id="login-identifier" autoComplete="username" required value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="you@company.com or username" />
+        <input className="input" id="login-identifier" autoComplete="username" required value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="you@company.com" />
         <label className="field" htmlFor="login-password">Password</label>
         <div className="password-field">
           <input className="input" id="login-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" />
           <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Hide" : "Show"}</button>
         </div>
-        <button className="button submit" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in with password"}</button>
+        <button className="button submit" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         <button className="text-action" type="button" disabled={busy} onClick={resetPassword}>Forgot password?</button>
       </form>
+      <p className="muted auth-hint">New to BatchDoc AI? <button className="text-action inline-text-action" type="button" onClick={() => switchMode("signup")}>Create a free account</button></p>
+    </> : <>
+      <p className="muted auth-hint">No credit card required. Create an account to start processing PDF batches.</p>
+      <form onSubmit={createAccount}>
+        <label className="field" htmlFor="signup-email">Work email</label>
+        <input className="input" id="signup-email" type="email" autoComplete="email" required value={signupEmail} onChange={event => setSignupEmail(event.target.value)} placeholder="you@company.com" />
+        <label className="field" htmlFor="signup-password">Password</label>
+        <div className="password-field">
+          <input className="input" id="signup-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={signupPassword} onChange={event => setSignupPassword(event.target.value)} placeholder="At least 8 characters" />
+          <button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Hide" : "Show"}</button>
+        </div>
+        <label className="field" htmlFor="signup-confirm">Confirm password</label>
+        <input className="input" id="signup-confirm" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Repeat your password" />
+        <button className="button submit" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create free account"}</button>
+      </form>
+      <p className="muted auth-hint">Already have an account? <button className="text-action inline-text-action" type="button" onClick={() => switchMode("signin")}>Sign in</button></p>
+      <p className="muted auth-hint">By creating an account, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+    </>}
 
-    {message && <p className="notice auth-message" role="status">{message}</p>}
+    {message && <p className={`notice auth-message${messageTone === "error" ? " auth-message-error" : ""}`} role={messageTone === "error" ? "alert" : "status"}>{message}</p>}
   </>;
 }

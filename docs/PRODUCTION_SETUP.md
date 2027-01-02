@@ -128,7 +128,18 @@ Self-serve data deletion is in the dashboard under **Your data & account**:
 
 Canonical URLs, Open Graph URLs, the sitemap, robots.txt, and llms.txt use `NEXT_PUBLIC_APP_URL` when set (falling back to the Vercel production URL). Set `NEXT_PUBLIC_APP_URL` to the final `https://` custom domain before the production launch so search and social previews use the right host.
 
-## 9. Deployment and acceptance checks
+## 9. End-user launch behavior
+
+- **Authentication:** `/login` now includes explicit **Sign in** and **Create account** tabs (email + password registration via Supabase Auth), optional OAuth providers, magic link, and password reset. Users who are already signed in are redirected to `/dashboard`. A **Sign out** control is shown in the dashboard.
+- **Email links / cross-device magic links:** `/auth/callback` supports both PKCE `code` exchange and Supabase `token_hash` verification. To make magic links work when opened on a different browser/device, update the Supabase Auth email templates to link to:
+  `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/dashboard`
+  (and for recovery: `type=recovery&next=/auth/reset-password`). Make sure the production domain is listed in Supabase Authentication → URL Configuration (Site URL and Redirect URLs, including `/auth/callback`). Without the template change, default PKCE links require the same browser that requested the link.
+- **Free quota guidance:** the dashboard shows today's remaining free AI pages and hides credit/debt balances during the free beta. Uploading validates the selected PDFs' total page count before creating a batch and blocks selections that exceed the remaining daily free allowance, so users are guided to split batches instead of waiting for failed processing.
+- **Partial failures:** batches with some failed pages show a **Results incomplete** banner in the review workspace with user-friendly reasons. Failed pages are not charged. Users can upload affected PDFs as a new smaller batch; single-batch retry remains available for fully failed batches.
+- **User-facing errors:** technical provider/database/SQL details are hidden by default. Set `BATCHDOC_SHOW_DIAGNOSTICS=true` in Vercel only for temporary operator debugging; keep it unset/false for normal production. Raw details remain in server logs and database error codes.
+- **Batch list:** the dashboard paginates batches (20 per page) with Newer/Older navigation instead of hiding batches after the most recent 25.
+
+## 10. Deployment and acceptance checks
 
 After setting the environment variables, redeploy the Vercel production environment and open:
 
@@ -158,8 +169,11 @@ Before serving customers, test:
 8. Public discovery and trust pages: `/security`, `/dpa`, `/privacy`, `/terms`, `/refunds`, `/contact`, `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/og-image.png`, and `/api/health` return expected content/status; confirm `canonical` and Open Graph URLs use your production domain.
 9. Security headers are present (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, HSTS) and private pages are `noindex`.
 10. When paid launch is enabled: successful Waffo checkout and duplicate webhook delivery; partial refund, full refund, spent-credit refund debt, and a subsequent purchase that repays debt.
+11. Account UX: create an account with email/password, sign in, sign out, reset password, and test magic link in the same browser and on a different device; confirm `/login?error=auth_callback_failed` shows a friendly error.
+12. Quota UX: select PDFs totaling more than the remaining free pages and confirm the upload is blocked before any batch is created; then upload a batch within the allowance.
+13. Partial-failure UX: confirm a batch with at least one failed page shows the **Results incomplete** banner and does not expose provider/database internals.
 
-## 10. Important operational limits
+## 11. Important operational limits
 
 - 20 files per batch.
 - 30 MB per PDF.
